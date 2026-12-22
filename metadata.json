@@ -1,0 +1,6 @@
+{
+  "name": "Rumly",
+  "description": "Curated student stays & rooms — discover verified rooms, schedule visits, chat with hosts, and book your next stay.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

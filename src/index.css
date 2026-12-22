@@ -1,0 +1,217 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-top: #F7F8FC;
+  --bg-mid: #F2F4FC;
+  --bg-bot: #EEF1FA;
+  --glow-tr: rgba(220, 227, 255, 0.9);
+  --glow-bl: rgba(236, 230, 255, 0.9);
+
+  --glass-surface: rgba(255, 255, 255, 0.84);
+  --glass-elevated: rgba(255, 255, 255, 0.94);
+  --glass-rim-top: rgba(255, 255, 255, 0.90);
+  --glass-rim-bot: rgba(255, 255, 255, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.82);
+  --glass-shadow: rgba(38, 52, 122, 0.13);
+
+  --accent: #5558F5;
+  --on-accent: #FFFFFF;
+  --accent-container: #E7E8FF;
+  --on-accent-container: #1D1F73;
+  --secondary-accent: #8B7CFF;
+
+  --text-primary: #151828;
+  --text-secondary: #545B75;
+
+  --dock-bg: rgba(255, 255, 255, 0.72);
+  --dock-border: rgba(255, 255, 255, 0.92);
+
+  --verified-fg: #147451;
+  --verified-bg: #E1F5EC;
+  --pending-fg: #B25E00;
+  --pending-bg: #FFF2DB;
+  --rejected-fg: #B42318;
+  --rejected-bg: #FCE6E4;
+  --upcoming-bg: #D97706;
+  --upcoming-fg: #FFFFFF;
+  --full-bg: #3E4557;
+  --full-fg: #F1F4FA;
+  --favorite-rose: #FF4D67;
+
+  --chip-selected-bg: #171A2A;
+  --chip-selected-fg: #FFFFFF;
+}
+
+.dark {
+  --bg-top: #080D1B;
+  --bg-mid: #0C1429;
+  --bg-bot: #0E162B;
+  --glow-tr: rgba(139, 124, 255, 0.24);
+  --glow-bl: rgba(82, 198, 255, 0.16);
+
+  --glass-surface: rgba(20, 29, 54, 0.83);
+  --glass-elevated: rgba(27, 38, 69, 0.92);
+  --glass-rim-top: rgba(255, 255, 255, 0.28);
+  --glass-rim-bot: rgba(255, 255, 255, 0.10);
+  --glass-border: rgba(255, 255, 255, 0.24);
+  --glass-shadow: rgba(2, 6, 18, 0.52);
+
+  --accent: #978BFF;
+  --on-accent: #0B0D24;
+  --accent-container: #2C3064;
+  --on-accent-container: #F0F1FF;
+  --secondary-accent: #7AD7FF;
+
+  --text-primary: #F7F8FF;
+  --text-secondary: #CED6F2;
+
+  --dock-bg: rgba(17, 26, 54, 0.73);
+  --dock-border: rgba(255, 255, 255, 0.26);
+
+  --verified-fg: #72D6AE;
+  --verified-bg: #10402E;
+  --pending-fg: #FBBF67;
+  --pending-bg: #472C08;
+  --rejected-fg: #FCA5A5;
+  --rejected-bg: #4E1614;
+
+  --chip-selected-bg: #978BFF;
+  --chip-selected-fg: #0B0D24;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  color: var(--text-primary);
+  background: var(--bg-top);
+  transition: background-color 450ms ease, color 450ms ease;
+  overscroll-behavior-y: contain;
+}
+
+.font-display {
+  font-family: 'Outfit', sans-serif;
+}
+
+.font-ui {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+.font-body {
+  font-family: 'Inter', sans-serif;
+}
+
+.roomee-theme-transition {
+  transition:
+    background 450ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 450ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 450ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 450ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 450ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.roomee-canvas-bg {
+  background-image:
+    radial-gradient(circle at 92% 6%, var(--glow-tr) 0%, transparent 44%),
+    radial-gradient(circle at 8% 92%, var(--glow-bl) 0%, transparent 46%),
+    linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bot) 100%);
+}
+
+.glass-surface {
+  background: var(--glass-surface);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-rim-top),
+    0 10px 30px -10px var(--glass-shadow);
+}
+
+.glass-elevated {
+  background: var(--glass-elevated);
+  backdrop-filter: blur(26px) saturate(170%);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-rim-top),
+    0 16px 40px -12px var(--glass-shadow);
+}
+
+.glass-dock {
+  background: var(--dock-bg);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid var(--dock-border);
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-rim-top),
+    0 16px 38px -8px var(--glass-shadow);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes shimmer-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.shimmer-bar {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.78),
+    transparent
+  );
+  animation: shimmer-slide 1.25s infinite ease-in-out;
+}
+
+@keyframes card-shimmer {
+  0% {
+    background-position: -400px 0;
+  }
+  100% {
+    background-position: 400px 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(148, 163, 184, 0.14) 25%,
+    rgba(148, 163, 184, 0.28) 50%,
+    rgba(148, 163, 184, 0.14) 75%
+  );
+  background-size: 800px 100%;
+  animation: card-shimmer 1.4s infinite linear;
+}
+
+/* Leaflet map container overrides for glass aesthetics */
+.leaflet-container {
+  font-family: 'Inter', sans-serif !important;
+  z-index: 1;
+}
