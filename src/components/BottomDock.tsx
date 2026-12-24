@@ -89,10 +89,10 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectTab(item.id)}
-                  className={`w-full h-[46px] px-3.5 rounded-[18px] flex items-center justify-between gap-3 cursor-pointer transition-all duration-200 ${
+                  className={`w-full h-[46px] px-3.5 rounded-[18px] flex items-center justify-between gap-3 cursor-pointer transition-all duration-200 border ${
                     active
-                      ? 'bg-[var(--accent-container)] text-[var(--on-accent-container)] shadow-sm'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/5 dark:hover:bg-white/5'
+                      ? 'liquid-active-tab'
+                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-white/25 dark:hover:bg-white/8'
                   }`}
                 >
                   <span className="flex items-center gap-3 min-w-0">
@@ -167,17 +167,17 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
       {/* Mobile & Tablet Floating Bottom Dock (< lg) */}
       <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 pointer-events-none px-4 pb-4 pt-6 flex justify-center">
-        {/* Bottom fade scrim */}
+        {/* Subtle bottom fade scrim so liquid glass stays legible */}
         <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-28"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-24"
           style={{
             background:
-              'linear-gradient(180deg, transparent 0%, var(--bg-bot) 88%)',
+              'linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--bg-bot) 52%, transparent) 100%)',
           }}
         />
         <nav
           aria-label="Primary navigation"
-          className="pointer-events-auto relative w-full max-w-[460px] h-[66px] rounded-[32px] glass-dock px-2 grid grid-cols-4 items-center"
+          className="pointer-events-auto relative w-full max-w-[460px] h-[66px] rounded-[34px] glass-dock px-2 grid grid-cols-4 items-center gap-1"
         >
           {items.map((item) => {
             const Icon = item.icon;
@@ -186,10 +186,10 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               <button
                 key={item.id}
                 onClick={() => onSelectTab(item.id)}
-                className={`relative h-[50px] rounded-[24px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all duration-200 ${
+                className={`relative h-[50px] rounded-[26px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all duration-200 border ${
                   active
-                    ? 'bg-[var(--accent-container)] text-[var(--on-accent-container)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    ? 'liquid-active-tab'
+                    : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <div className="relative">

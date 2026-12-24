@@ -2,8 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { RoomeeProvider, useRoomee } from './context/RoomeeContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { SplashScreen } from './components/SplashScreen';
-import { OnboardingFlow } from './components/OnboardingFlow';
 import { BottomDock } from './components/BottomDock';
 import { AuthSheet } from './components/AuthSheet';
 import { ChatSheet, type ActiveChatTarget } from './components/ChatSheet';
@@ -41,11 +39,6 @@ const RoomeeShell: React.FC = () => {
     toasts,
   } = useRoomee();
 
-  const [showSplash, setShowSplash] = useState(true);
-  const [onboarded, setOnboarded] = useState<boolean>(
-    () => localStorage.getItem('roomee_onboarded') === 'true'
-  );
-
   const [activeTab, setActiveTab] = useState<MainTab>(() =>
     tabFromPath(window.location.pathname)
   );
@@ -56,11 +49,6 @@ const RoomeeShell: React.FC = () => {
   const [adminOpen, setAdminOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [chatTarget, setChatTarget] = useState<ActiveChatTarget | null>(null);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setShowSplash(false), 1250);
-    return () => clearTimeout(timer);
-  }, []);
 
   useEffect(() => {
     const onPop = () => setActiveTab(tabFromPath(window.location.pathname));
@@ -126,21 +114,6 @@ const RoomeeShell: React.FC = () => {
       if (prop) setSelectedListing(prop);
     }
   };
-
-  if (showSplash) {
-    return <SplashScreen />;
-  }
-
-  if (!onboarded) {
-    return (
-      <OnboardingFlow
-        onComplete={() => {
-          localStorage.setItem('roomee_onboarded', 'true');
-          setOnboarded(true);
-        }}
-      />
-    );
-  }
 
   return (
     <div className="min-h-screen w-full roomee-canvas-bg roomee-theme-transition flex justify-center">

@@ -41,7 +41,7 @@ export const RoomCard: React.FC<RoomCardProps> = ({
         filter: full ? 'saturate(0.10)' : undefined,
         opacity: full ? 0.78 : 1,
       }}
-      className="relative h-[212px] w-full rounded-[24px] overflow-hidden cursor-pointer shadow-lg group select-none"
+      className="relative h-[212px] w-full rounded-[26px] overflow-hidden cursor-pointer shadow-[0_14px_34px_-12px_var(--glass-shadow)] ring-1 ring-inset ring-white/30 group select-none"
     >
       {/* Photo or styled fallback */}
       {heroPhoto && !imgError ? (
@@ -101,7 +101,7 @@ export const RoomCard: React.FC<RoomCardProps> = ({
           animate={heartPop ? { scale: [1, 1.32, 0.92, 1] } : { scale: 1 }}
           transition={{ duration: 0.28 }}
           aria-label={isSaved ? 'Remove from saved' : 'Save stay'}
-          className="w-9 h-9 rounded-full bg-black/35 backdrop-blur-md border border-white/25 flex items-center justify-center cursor-pointer"
+          className="w-9 h-9 rounded-full liquid-pill flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
         >
           <Heart
             className={`w-4 h-4 transition-colors ${
@@ -123,10 +123,7 @@ export const RoomCard: React.FC<RoomCardProps> = ({
           </p>
         </div>
 
-        <div
-          className="shrink-0 flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-full border border-white/20 backdrop-blur-md"
-          style={{ background: 'rgba(18, 22, 36, 0.6)' }}
-        >
+        <div className="shrink-0 flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-full liquid-pill">
           <span className="font-display text-[13px] font-bold text-white tabular-nums whitespace-nowrap">
             {formatINR(listing.rentPerMonth)} <span className="text-[11px] font-normal text-white/80">/mo</span>
           </span>

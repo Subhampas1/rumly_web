@@ -40,7 +40,7 @@ export const GlassBottomSheet: React.FC<GlassBottomSheetProps> = ({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/35 backdrop-blur-md"
           />
           <motion.div
             initial={{ y: '100%', opacity: 0.6 }}
@@ -81,7 +81,7 @@ export const GlassBottomSheet: React.FC<GlassBottomSheetProps> = ({
             <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
 
             {footer && (
-              <div className="px-5 py-3.5 border-t border-black/5 dark:border-white/10 bg-[var(--glass-elevated)] shrink-0">
+              <div className="px-5 py-3.5 border-t border-white/25 dark:border-white/12 bg-white/15 dark:bg-white/5 shrink-0">
                 {footer}
               </div>
             )}
