@@ -167,12 +167,12 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
       {/* Mobile & Tablet Floating Bottom Dock (< lg) */}
       <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 pointer-events-none px-4 pb-4 pt-6 flex justify-center">
-        {/* Subtle bottom fade scrim so liquid glass stays legible */}
+        {/* Ultra-subtle bottom fade scrim so scrolling content visibly refracts through the dock */}
         <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-24"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-20"
           style={{
             background:
-              'linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--bg-bot) 52%, transparent) 100%)',
+              'linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--bg-bot) 18%, transparent) 100%)',
           }}
         />
         <nav
