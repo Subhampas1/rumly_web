@@ -85,7 +85,7 @@ export const InboxScreen: React.FC<InboxScreenProps> = ({
 
   if (!firebaseUser) {
     return (
-      <div className="h-full flex flex-col items-center justify-center p-6 text-center pb-28">
+      <div className="h-full flex flex-col items-center justify-center p-6 text-center pb-28 lg:pb-10">
         <div className="glass-elevated rounded-[26px] p-7 max-w-sm w-full">
           <MessageSquare className="w-11 h-11 mx-auto mb-3 text-[var(--accent)]" />
           <h2 className="font-display text-xl font-bold mb-1.5">
@@ -106,7 +106,7 @@ export const InboxScreen: React.FC<InboxScreenProps> = ({
   }
 
   return (
-    <div className="h-full overflow-y-auto no-scrollbar pb-28 px-4 sm:px-6 lg:px-10 pt-5 max-w-[1200px] mx-auto">
+    <div className="h-full overflow-y-auto no-scrollbar pb-28 lg:pb-10 px-4 sm:px-6 lg:px-10 pt-5 max-w-[1200px] mx-auto">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
         <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight">
           {t(language, 'messagesAndCalls')}

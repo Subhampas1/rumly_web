@@ -89,7 +89,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const isAdmin = userProfile?.role === 'Admin';
 
   return (
-    <div className="h-full overflow-y-auto no-scrollbar pb-28 px-4 sm:px-6 lg:px-10 pt-5 max-w-[1040px] mx-auto space-y-4">
+    <div className="h-full overflow-y-auto no-scrollbar pb-28 lg:pb-10 px-4 sm:px-6 lg:px-10 pt-5 max-w-[1040px] mx-auto space-y-4">
       <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight">
         {t(language, 'profile')}
       </h1>

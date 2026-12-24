@@ -285,7 +285,7 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchEnd}
-      className="relative h-full overflow-y-auto overscroll-y-contain no-scrollbar pb-28"
+      className="relative h-full overflow-y-auto overscroll-y-contain no-scrollbar pb-28 lg:pb-10"
     >
       {/* Pull-to-Refresh Indicator */}
       <div
@@ -320,7 +320,8 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
           <div className="flex items-start justify-between gap-3">
             <div>
               <h1 className="font-display text-[24px] sm:text-[28px] font-bold tracking-tight text-[var(--text-primary)] leading-none">
-                Rumly
+                <span className="lg:hidden">Rumly</span>
+                <span className="hidden lg:inline">{t(language, 'explore')}</span>
               </h1>
               <button
                 onClick={() => setCityPickerOpen(true)}
@@ -687,7 +688,7 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
       </div>
 
       {/* Floating Action Buttons (Host Add Stay + Scroll to Top) */}
-      <div className="fixed bottom-24 right-4 sm:right-6 lg:right-10 z-20 flex flex-col items-end gap-2.5 pointer-events-none">
+      <div className="fixed bottom-24 lg:bottom-8 right-4 sm:right-6 lg:right-10 z-20 flex flex-col items-end gap-2.5 pointer-events-none">
         {showScrollTop && (
           <button
             onClick={() =>

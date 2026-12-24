@@ -32,6 +32,7 @@ function pathForTab(tab: MainTab): string {
 const RoomeeShell: React.FC = () => {
   const {
     firebaseUser,
+    userProfile,
     visitRequests,
     messages,
     listings,
@@ -143,9 +144,29 @@ const RoomeeShell: React.FC = () => {
 
   return (
     <div className="min-h-screen w-full roomee-canvas-bg roomee-theme-transition flex justify-center">
-      {/* Fluid responsive shell: full-bleed on mobile, multi-column up to 1480px on large displays */}
-      <div className="relative w-full max-w-[1480px] h-screen flex flex-col overflow-hidden">
-        <main className="flex-1 overflow-hidden">
+      {/* Fluid responsive shell: bottom dock on mobile/tablet, left sidebar + main on lg+ */}
+      <div className="relative w-full max-w-[1600px] h-screen flex flex-col lg:flex-row overflow-hidden">
+        <BottomDock
+          activeTab={activeTab}
+          onSelectTab={navigateTab}
+          bookingsBadge={bookingsBadge}
+          inboxBadge={inboxBadge}
+          language={language}
+          isSignedIn={Boolean(firebaseUser)}
+          userName={userProfile?.name || firebaseUser?.displayName}
+          userEmail={firebaseUser?.email}
+          userRole={userProfile?.role}
+          onOpenAuth={() => setAuthOpen(true)}
+          onOpenAddProperty={() => {
+            if (!firebaseUser) setAuthOpen(true);
+            else {
+              setEditingListing(null);
+              setAddPropertyOpen(true);
+            }
+          }}
+        />
+
+        <main className="flex-1 min-w-0 overflow-hidden">
           {activeTab === 'explore' && (
             <ExploreScreen
               onOpenListing={(l) => setSelectedListing(l)}
@@ -192,14 +213,6 @@ const RoomeeShell: React.FC = () => {
             />
           )}
         </main>
-
-        <BottomDock
-          activeTab={activeTab}
-          onSelectTab={navigateTab}
-          bookingsBadge={bookingsBadge}
-          inboxBadge={inboxBadge}
-          language={language}
-        />
       </div>
 
       {/* Overlays & Modals */}
