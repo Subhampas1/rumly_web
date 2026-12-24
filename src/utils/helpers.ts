@@ -2,25 +2,186 @@ import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../firebase/config';
 import type { Listing, RoomType } from '../types/roomee';
 
-export const CITY_LOCALITY_SUGGESTIONS: Array<{
+export interface JharkhandDistrict {
   name: string;
   lat: number;
   lng: number;
   subtitle: string;
-}> = [
-  { name: 'Hazratbagh', lat: 23.9924, lng: 85.3637, subtitle: 'Popular Student Hub' },
-  { name: 'Hazaribagh', lat: 23.9924, lng: 85.3637, subtitle: 'Town Center & College Road' },
-  { name: 'Matwari', lat: 23.9961, lng: 85.3712, subtitle: 'Coaching & Hostel Zone' },
-  { name: 'Korrah', lat: 24.0012, lng: 85.3794, subtitle: 'Quiet Residential Area' },
-  { name: 'Babu Gaon', lat: 23.9875, lng: 85.3584, subtitle: 'Near St. Columba’s' },
-  { name: 'Ranchi', lat: 23.3441, lng: 85.3096, subtitle: 'Lalpur · Morabadi · Bariatu' },
-  { name: 'Delhi', lat: 28.6139, lng: 77.209, subtitle: 'North Campus · Laxmi Nagar · Saket' },
-  { name: 'Kota', lat: 25.2138, lng: 75.8648, subtitle: 'Vigyan Nagar · Talwandi · Coral Park' },
-  { name: 'Bengaluru', lat: 12.9716, lng: 77.5946, subtitle: 'Koramangala · BTM · HSR Layout' },
-  { name: 'Pune', lat: 18.5204, lng: 73.8567, subtitle: 'Kothrud · Viman Nagar · Wakad' },
-  { name: 'Patna', lat: 25.5941, lng: 85.1376, subtitle: 'Boring Road · Kankarbagh' },
-  { name: 'Noida', lat: 28.5355, lng: 77.391, subtitle: 'Sector 62 · Sector 18' },
+  aliases?: string[];
+}
+
+export const JHARKHAND_DISTRICTS: JharkhandDistrict[] = [
+  {
+    name: 'Bokaro',
+    lat: 23.6693,
+    lng: 86.1511,
+    subtitle: 'Bokaro Steel City · Chas',
+    aliases: ['bokaro steel city', 'chas', 'bs city', 'phuskro', 'bermo'],
+  },
+  {
+    name: 'Chatra',
+    lat: 24.206,
+    lng: 84.8724,
+    subtitle: 'Jharkhand',
+    aliases: ['itkhori', 'simaria', 'hunterganj'],
+  },
+  {
+    name: 'Deoghar',
+    lat: 24.4828,
+    lng: 86.7019,
+    subtitle: 'Deoghar · Jasidih · Madhupur',
+    aliases: ['jasidih', 'madhupur', 'baidyanath'],
+  },
+  {
+    name: 'Dhanbad',
+    lat: 23.7957,
+    lng: 86.4304,
+    subtitle: 'Hirapur · Saraidhela · Jharia',
+    aliases: ['hirapur', 'saraidhela', 'jharia', 'katras', 'sindri', 'govindpur'],
+  },
+  {
+    name: 'Dumka',
+    lat: 24.2676,
+    lng: 87.2496,
+    subtitle: 'Jharkhand',
+    aliases: ['basukinath', 'jarmundi'],
+  },
+  {
+    name: 'East Singhbhum',
+    lat: 22.8046,
+    lng: 86.2029,
+    subtitle: 'Jamshedpur · Sakchi · Bistupur',
+    aliases: ['jamshedpur', 'tatanagar', 'sakchi', 'bistupur', 'mango', 'telco', 'ghatshila'],
+  },
+  {
+    name: 'Garhwa',
+    lat: 24.1604,
+    lng: 83.8065,
+    subtitle: 'Garhwa · Nagar Untari',
+    aliases: ['nagar untari', 'bhawanathpur', 'majhiaon'],
+  },
+  {
+    name: 'Giridih',
+    lat: 24.1872,
+    lng: 86.3082,
+    subtitle: 'Giridih · Pachamba · Bagodar',
+    aliases: ['pachamba', 'bagodar', 'suriya', 'dumri', 'jamua'],
+  },
+  {
+    name: 'Godda',
+    lat: 24.8286,
+    lng: 87.2135,
+    subtitle: 'Jharkhand',
+    aliases: ['mahagama', 'pathargama'],
+  },
+  {
+    name: 'Gumla',
+    lat: 23.0439,
+    lng: 84.5389,
+    subtitle: 'Jharkhand',
+    aliases: ['sisai', 'ghaghra', 'basia'],
+  },
+  {
+    name: 'Hazaribagh',
+    lat: 23.9924,
+    lng: 85.3637,
+    subtitle: 'Matwari · Korrah · Babu Gaon',
+    aliases: ['hazratbagh', 'matwari', 'korrah', 'babu gaon', 'barhi', 'ichak', 'hirabag'],
+  },
+  {
+    name: 'Jamtara',
+    lat: 23.9628,
+    lng: 86.8038,
+    subtitle: 'Jamtara · Mihijam',
+    aliases: ['mihijam', 'nala', 'narayanpur'],
+  },
+  {
+    name: 'Khunti',
+    lat: 23.0715,
+    lng: 85.2784,
+    subtitle: 'Jharkhand',
+    aliases: ['torpa', 'murhu', 'karra'],
+  },
+  {
+    name: 'Koderma',
+    lat: 24.4673,
+    lng: 85.5936,
+    subtitle: 'Jhumri Telaiya · Koderma',
+    aliases: ['jhumri telaiya', 'telaiya', 'domchanch', 'jainagar'],
+  },
+  {
+    name: 'Latehar',
+    lat: 23.7441,
+    lng: 84.4998,
+    subtitle: 'Latehar · Chandwa',
+    aliases: ['chandwa', 'barwadih', 'netarhat'],
+  },
+  {
+    name: 'Lohardaga',
+    lat: 23.4337,
+    lng: 84.682,
+    subtitle: 'Jharkhand',
+    aliases: ['kuru', 'senaha'],
+  },
+  {
+    name: 'Pakur',
+    lat: 24.6335,
+    lng: 87.8489,
+    subtitle: 'Jharkhand',
+    aliases: ['maheshpur', 'pakuria'],
+  },
+  {
+    name: 'Palamu',
+    lat: 24.0419,
+    lng: 84.0715,
+    subtitle: 'Medininagar · Daltonganj',
+    aliases: ['medininagar', 'daltonganj', 'bishrampur', 'hussainabad', 'japla'],
+  },
+  {
+    name: 'Ramgarh',
+    lat: 23.6305,
+    lng: 85.5126,
+    subtitle: 'Ramgarh Cantt · Patratu',
+    aliases: ['ramgarh cantt', 'patratu', 'rajrappa', 'gola', 'barkakana'],
+  },
+  {
+    name: 'Ranchi',
+    lat: 23.3441,
+    lng: 85.3096,
+    subtitle: 'Lalpur · Morabadi · Bariatu',
+    aliases: ['lalpur', 'morabadi', 'bariatu', 'kanke', 'doranda', 'harmu', 'hatia', 'namkum', 'kokar'],
+  },
+  {
+    name: 'Sahibganj',
+    lat: 25.2425,
+    lng: 87.6416,
+    subtitle: 'Sahibganj · Rajmahal',
+    aliases: ['rajmahal', 'barharwa', 'pakur road'],
+  },
+  {
+    name: 'Seraikela Kharsawan',
+    lat: 22.7005,
+    lng: 85.9301,
+    subtitle: 'Adityapur · Gamharia · Seraikela',
+    aliases: ['seraikela', 'kharsawan', 'adityapur', 'gamharia', 'chandil'],
+  },
+  {
+    name: 'Simdega',
+    lat: 22.6156,
+    lng: 84.5023,
+    subtitle: 'Jharkhand',
+    aliases: ['kolebira', 'thethaitangar'],
+  },
+  {
+    name: 'West Singhbhum',
+    lat: 22.5562,
+    lng: 85.8041,
+    subtitle: 'Chaibasa · Chakradharpur',
+    aliases: ['chaibasa', 'chakradharpur', 'noamundi', 'manoharpur'],
+  },
 ];
+
+export const CITY_LOCALITY_SUGGESTIONS = JHARKHAND_DISTRICTS;
 
 export const AMENITIES_OPTIONS = [
   'Wi-Fi',

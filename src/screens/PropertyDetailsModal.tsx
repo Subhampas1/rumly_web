@@ -73,7 +73,14 @@ export const PropertyDetailsModal: React.FC<PropertyDetailsModalProps> = ({
   const isSaved = savedIds.includes(listing.id);
   const isFlat = isFlatType(listing.roomType);
 
-  const nearbyHub = CITY_LOCALITY_SUGGESTIONS[0];
+  const nearbyHub =
+    listing.lat && listing.lng
+      ? CITY_LOCALITY_SUGGESTIONS.reduce((closest, candidate) => {
+          const dBest = haversineKm(closest.lat, closest.lng, listing.lat, listing.lng);
+          const dCand = haversineKm(candidate.lat, candidate.lng, listing.lat, listing.lng);
+          return dCand < dBest ? candidate : closest;
+        }, CITY_LOCALITY_SUGGESTIONS[0])
+      : CITY_LOCALITY_SUGGESTIONS[0];
   const distKm =
     listing.lat && listing.lng
       ? haversineKm(nearbyHub.lat, nearbyHub.lng, listing.lat, listing.lng).toFixed(1)

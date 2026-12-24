@@ -15,7 +15,7 @@ import { useRoomee } from '../context/RoomeeContext';
 import type { GenderAllowed, Listing, RoomType } from '../types/roomee';
 import {
   AMENITIES_OPTIONS,
-  CITY_LOCALITY_SUGGESTIONS,
+  JHARKHAND_DISTRICTS,
   ROOM_TYPES,
   isFlatType,
   parseAmenities,
@@ -39,7 +39,7 @@ export const AddPropertyModal: React.FC<AddPropertyModalProps> = ({
   const { firebaseUser, userProfile, showToast } = useRoomee();
 
   const [title, setTitle] = useState('');
-  const [city, setCity] = useState('Hazratbagh');
+  const [city, setCity] = useState('Hazaribagh');
   const [locality, setLocality] = useState('');
   const [roomType, setRoomType] = useState<RoomType>('Single Bed');
   const [genderAllowed, setGenderAllowed] = useState<GenderAllowed>('All');
@@ -67,7 +67,13 @@ export const AddPropertyModal: React.FC<AddPropertyModalProps> = ({
     if (editingListing) {
       setTitle(editingListing.title);
       setLocality(editingListing.locality);
-      setCity(editingListing.locality.split(',')[0]?.trim() || 'Hazratbagh');
+      const locLower = editingListing.locality.toLowerCase();
+      const matched = JHARKHAND_DISTRICTS.find(
+        (d) =>
+          locLower.includes(d.name.toLowerCase()) ||
+          d.aliases?.some((a) => locLower.includes(a))
+      );
+      setCity(matched?.name || 'Hazaribagh');
       setRoomType(editingListing.roomType);
       setGenderAllowed(editingListing.genderAllowed);
       setRentPerMonth(String(editingListing.rentPerMonth || ''));
@@ -84,7 +90,7 @@ export const AddPropertyModal: React.FC<AddPropertyModalProps> = ({
       setPreviewUrls([]);
     } else {
       setTitle('');
-      setCity('Hazratbagh');
+      setCity('Hazaribagh');
       setLocality('');
       setRoomType('Single Bed');
       setGenderAllowed('All');
@@ -613,13 +619,14 @@ export const AddPropertyModal: React.FC<AddPropertyModalProps> = ({
         open={cityModalOpen}
         onClose={() => setCityModalOpen(false)}
         selectedCity={city}
+        mode="select"
         onSelectCity={(picked, coords) => {
-          setCity(picked === 'All Locations' ? 'Hazratbagh' : picked);
+          setCity(picked);
           if (coords) {
             setLat(coords.lat);
             setLng(coords.lng);
           } else {
-            const match = CITY_LOCALITY_SUGGESTIONS.find(
+            const match = JHARKHAND_DISTRICTS.find(
               (c) => c.name.toLowerCase() === picked.toLowerCase()
             );
             if (match) {

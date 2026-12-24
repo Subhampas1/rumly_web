@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { MapPin, Navigation, Search, Check, Globe } from 'lucide-react';
 import { GlassBottomSheet } from './GlassBottomSheet';
-import { CITY_LOCALITY_SUGGESTIONS } from '../utils/helpers';
+import { JHARKHAND_DISTRICTS } from '../utils/helpers';
 import { useRoomee } from '../context/RoomeeContext';
 
 interface CityPickerModalProps {
@@ -9,6 +9,7 @@ interface CityPickerModalProps {
   onClose: () => void;
   selectedCity: string;
   onSelectCity: (city: string, coords?: { lat: number; lng: number }) => void;
+  mode?: 'filter' | 'select';
 }
 
 export const CityPickerModal: React.FC<CityPickerModalProps> = ({
@@ -16,16 +17,22 @@ export const CityPickerModal: React.FC<CityPickerModalProps> = ({
   onClose,
   selectedCity,
   onSelectCity,
+  mode = 'filter',
 }) => {
   const { setUserCoords, showToast } = useRoomee();
   const [query, setQuery] = useState('');
   const [locating, setLocating] = useState(false);
 
+  const isSelectMode = mode === 'select';
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return CITY_LOCALITY_SUGGESTIONS;
-    return CITY_LOCALITY_SUGGESTIONS.filter(
-      (c) => c.name.toLowerCase().includes(q) || c.subtitle.toLowerCase().includes(q)
+    if (!q) return JHARKHAND_DISTRICTS;
+    return JHARKHAND_DISTRICTS.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.subtitle.toLowerCase().includes(q) ||
+        c.aliases?.some((a) => a.includes(q))
     );
   }, [query]);
 
@@ -45,15 +52,22 @@ export const CityPickerModal: React.FC<CityPickerModalProps> = ({
           );
           const json = await res.json();
           const addr = json?.address || {};
-          const area =
-            addr.suburb ||
-            addr.neighbourhood ||
-            addr.city_district ||
-            addr.city ||
-            addr.town ||
-            'Current Location';
-          onSelectCity(area, { lat: latitude, lng: longitude });
-          showToast(`Location set to ${area}`, 'success');
+          const rawArea = String(
+            addr.county ||
+              addr.state_district ||
+              addr.city_district ||
+              addr.city ||
+              addr.town ||
+              ''
+          ).toLowerCase();
+          const matchedDistrict = JHARKHAND_DISTRICTS.find(
+            (d) =>
+              rawArea.includes(d.name.toLowerCase()) ||
+              d.aliases?.some((a) => rawArea.includes(a))
+          );
+          const label = matchedDistrict ? matchedDistrict.name : 'Current Location';
+          onSelectCity(label, { lat: latitude, lng: longitude });
+          showToast(`Location set to ${label}`, 'success');
         } catch {
           onSelectCity('Current Location', { lat: latitude, lng: longitude });
           showToast('Using current GPS location', 'success');
@@ -74,8 +88,12 @@ export const CityPickerModal: React.FC<CityPickerModalProps> = ({
     <GlassBottomSheet
       open={open}
       onClose={onClose}
-      title="Select City or Locality"
-      subtitle="Choose where you want to discover stays"
+      title={isSelectMode ? 'Select City' : 'Select City'}
+      subtitle={
+        isSelectMode
+          ? 'All 24 cities of Jharkhand'
+          : 'Browse stays across all 24 cities of Jharkhand'
+      }
     >
       <div className="space-y-4">
         <div className="relative">
@@ -84,53 +102,66 @@ export const CityPickerModal: React.FC<CityPickerModalProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search locality or city…"
+            placeholder="Search city (e.g. Ranchi, Jamshedpur)…"
             className="w-full h-12 pl-11 pr-4 rounded-full glass-surface text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
           />
         </div>
 
-        <button
-          onClick={handleUseCurrentLocation}
-          disabled={locating}
-          className="w-full flex items-center gap-3 p-3.5 rounded-[20px] bg-[var(--accent-container)] text-[var(--on-accent-container)] font-ui text-sm font-semibold cursor-pointer active:scale-[0.99] transition"
-        >
-          <div className="w-9 h-9 rounded-full bg-[var(--accent)] text-[var(--on-accent)] flex items-center justify-center shrink-0">
-            <Navigation className="w-4 h-4" />
-          </div>
-          <div className="text-left flex-1">
-            <div>{locating ? 'Detecting location…' : 'Use Current Location'}</div>
-            <div className="text-xs opacity-75 font-normal">
-              Find nearby verified rooms using GPS
-            </div>
-          </div>
-        </button>
-
-        <button
-          onClick={() => {
-            onSelectCity('All Locations');
-            onClose();
-          }}
-          className={`w-full flex items-center justify-between p-3.5 rounded-[20px] glass-surface cursor-pointer transition ${
-            selectedCity === 'All Locations' ? 'ring-2 ring-[var(--accent)]' : ''
-          }`}
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-slate-500/10 flex items-center justify-center text-[var(--accent)]">
-              <Globe className="w-4 h-4" />
-            </div>
-            <div className="text-left">
-              <div className="font-ui text-sm font-semibold">All Locations</div>
-              <div className="text-xs text-[var(--text-secondary)]">
-                Browse stays across every city
+        {!isSelectMode && (
+          <>
+            <button
+              onClick={handleUseCurrentLocation}
+              disabled={locating}
+              className="w-full flex items-center gap-3 p-3.5 rounded-[20px] bg-[var(--accent-container)] text-[var(--on-accent-container)] font-ui text-sm font-semibold cursor-pointer active:scale-[0.99] transition"
+            >
+              <div className="w-9 h-9 rounded-full bg-[var(--accent)] text-[var(--on-accent)] flex items-center justify-center shrink-0">
+                <Navigation className="w-4 h-4" />
               </div>
-            </div>
-          </div>
-          {selectedCity === 'All Locations' && (
-            <Check className="w-4 h-4 text-[var(--accent)]" />
-          )}
-        </button>
+              <div className="text-left flex-1">
+                <div>{locating ? 'Detecting location…' : 'Use Current Location'}</div>
+                <div className="text-xs opacity-75 font-normal">
+                  Find nearby verified rooms using GPS
+                </div>
+              </div>
+            </button>
+
+            <button
+              onClick={() => {
+                onSelectCity('All Locations');
+                onClose();
+              }}
+              className={`w-full flex items-center justify-between p-3.5 rounded-[20px] glass-surface cursor-pointer transition ${
+                selectedCity === 'All Locations' ? 'ring-2 ring-[var(--accent)]' : ''
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-slate-500/10 flex items-center justify-center text-[var(--accent)]">
+                  <Globe className="w-4 h-4" />
+                </div>
+                <div className="text-left">
+                  <div className="font-ui text-sm font-semibold">All Locations</div>
+                  <div className="text-xs text-[var(--text-secondary)]">
+                    Browse stays across all 24 cities
+                  </div>
+                </div>
+              </div>
+              {selectedCity === 'All Locations' && (
+                <Check className="w-4 h-4 text-[var(--accent)]" />
+              )}
+            </button>
+          </>
+        )}
 
         <div className="space-y-2">
+          <div className="px-1 flex items-center justify-between">
+            <span className="font-ui text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+              Jharkhand Cities
+            </span>
+            <span className="font-ui text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums">
+              {filtered.length} / {JHARKHAND_DISTRICTS.length}
+            </span>
+          </div>
+
           {filtered.map((item) => {
             const active = selectedCity.toLowerCase() === item.name.toLowerCase();
             return (
@@ -138,6 +169,7 @@ export const CityPickerModal: React.FC<CityPickerModalProps> = ({
                 key={item.name}
                 onClick={() => {
                   onSelectCity(item.name, { lat: item.lat, lng: item.lng });
+                  setQuery('');
                   onClose();
                 }}
                 className={`w-full flex items-center justify-between p-3.5 rounded-[20px] glass-surface cursor-pointer transition ${
@@ -160,16 +192,15 @@ export const CityPickerModal: React.FC<CityPickerModalProps> = ({
             );
           })}
 
-          {query.trim() && filtered.length === 0 && (
-            <button
-              onClick={() => {
-                onSelectCity(query.trim());
-                onClose();
-              }}
-              className="w-full p-3.5 rounded-[20px] glass-surface text-left font-ui text-sm font-semibold text-[var(--accent)] cursor-pointer"
-            >
-              Use "{query.trim()}" as location filter
-            </button>
+          {filtered.length === 0 && (
+            <div className="p-5 rounded-[20px] glass-surface text-center">
+              <p className="font-ui text-sm font-semibold text-[var(--text-primary)]">
+                No matching city found
+              </p>
+              <p className="text-xs text-[var(--text-secondary)] mt-1">
+                Try searching one of Jharkhand&apos;s 24 cities (e.g. Ranchi, Hazaribagh, Dhanbad, Jamshedpur).
+              </p>
+            </div>
           )}
         </div>
       </div>

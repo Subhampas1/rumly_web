@@ -120,23 +120,17 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
         cityFilter !== 'all locations' &&
         cityFilter !== 'current location'
       ) {
-        // Match city/locality either in locality/title/description or within 40km if coordinates exist
-        const textMatch = `${item.locality} ${item.title} ${item.description}`
-          .toLowerCase()
-          .includes(cityFilter);
+        const hay = `${item.locality} ${item.title} ${item.description}`.toLowerCase();
         const cityEntry = CITY_LOCALITY_SUGGESTIONS.find(
           (c) => c.name.toLowerCase() === cityFilter
         );
+        const textMatch = hay.includes(cityFilter);
+        const aliasMatch = cityEntry?.aliases?.some((a) => hay.includes(a)) ?? false;
         const nearHub =
           cityEntry && item.lat && item.lng
             ? haversineKm(cityEntry.lat, cityEntry.lng, item.lat, item.lng) <= 45
             : false;
-        // If Hazratbagh / Hazaribagh alias
-        const hazaribaghAlias =
-          (cityFilter === 'hazratbagh' || cityFilter === 'hazaribagh') &&
-          `${item.locality} ${item.title}`.toLowerCase().includes('hazar');
-        if (!textMatch && !nearHub && !hazaribaghAlias) {
-          // Only filter strictly when listings exist in multiple regions; still let matching locality pass
+        if (!textMatch && !aliasMatch && !nearHub) {
           return false;
         }
       }

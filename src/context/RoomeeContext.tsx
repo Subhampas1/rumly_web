@@ -29,6 +29,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { auth, db, formatFirestoreError, googleProvider, OperationType, testFirestoreConnection } from '../firebase/config';
+import { JHARKHAND_DISTRICTS } from '../utils/helpers';
 import type {
   Announcement,
   AppLanguage,
@@ -210,10 +211,14 @@ export const RoomeeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const [filters, setFilters] = useState<FilterState>(() => {
     const savedCity = localStorage.getItem('roomee_selected_city');
+    const isValidSavedCity =
+      savedCity &&
+      (savedCity === 'All Locations' ||
+        savedCity === 'Current Location' ||
+        JHARKHAND_DISTRICTS.some((d) => d.name.toLowerCase() === savedCity.toLowerCase()));
     return {
       ...DEFAULT_FILTERS,
-      selectedCity:
-        savedCity && savedCity !== 'Hazratbagh' ? savedCity : 'All Locations',
+      selectedCity: isValidSavedCity ? savedCity : 'All Locations',
     };
   });
 
