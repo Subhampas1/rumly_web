@@ -19,6 +19,7 @@ import {
   haversineKm,
   isFlatType,
   isFullListing,
+  listingMatchesCity,
   parseAmenities,
 } from '../utils/helpers';
 import { t } from '../utils/i18n';
@@ -107,7 +108,6 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
 
   const filteredListings = useMemo(() => {
     const q = filters.searchQuery.trim().toLowerCase();
-    const cityFilter = filters.selectedCity.trim().toLowerCase();
 
     const list = listings.filter((item) => {
       if (q) {
@@ -115,24 +115,8 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
         if (!hay.includes(q)) return false;
       }
 
-      if (
-        cityFilter &&
-        cityFilter !== 'all locations' &&
-        cityFilter !== 'current location'
-      ) {
-        const hay = `${item.locality} ${item.title} ${item.description}`.toLowerCase();
-        const cityEntry = CITY_LOCALITY_SUGGESTIONS.find(
-          (c) => c.name.toLowerCase() === cityFilter
-        );
-        const textMatch = hay.includes(cityFilter);
-        const aliasMatch = cityEntry?.aliases?.some((a) => hay.includes(a)) ?? false;
-        const nearHub =
-          cityEntry && item.lat && item.lng
-            ? haversineKm(cityEntry.lat, cityEntry.lng, item.lat, item.lng) <= 45
-            : false;
-        if (!textMatch && !aliasMatch && !nearHub) {
-          return false;
-        }
+      if (!listingMatchesCity(item, filters.selectedCity)) {
+        return false;
       }
 
       if (filters.gender !== 'All') {

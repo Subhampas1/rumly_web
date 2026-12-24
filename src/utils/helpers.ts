@@ -260,6 +260,71 @@ export function haversineKm(lat1: number, lng1: number, lat2: number, lng2: numb
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+export function listingMatchesCity(
+  listing: Pick<Listing, 'locality' | 'title' | 'description' | 'lat' | 'lng'>,
+  cityName: string
+): boolean {
+  const normalized = cityName.trim().toLowerCase();
+  if (!normalized || normalized === 'all locations' || normalized === 'current location') {
+    return true;
+  }
+  const hay = `${listing.locality} ${listing.title} ${listing.description}`.toLowerCase();
+  const cityEntry = JHARKHAND_DISTRICTS.find((c) => c.name.toLowerCase() === normalized);
+  const textMatch = hay.includes(normalized);
+  const aliasMatch = cityEntry?.aliases?.some((a) => hay.includes(a)) ?? false;
+  const nearHub =
+    cityEntry && listing.lat && listing.lng
+      ? haversineKm(cityEntry.lat, cityEntry.lng, listing.lat, listing.lng) <= 45
+      : false;
+  return textMatch || aliasMatch || nearHub;
+}
+
+export function countListingsByCity(
+  listings: Array<Pick<Listing, 'locality' | 'title' | 'description' | 'lat' | 'lng'>>
+): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const city of JHARKHAND_DISTRICTS) {
+    counts[city.name] = 0;
+  }
+
+  for (const item of listings) {
+    const locLower = (item.locality || '').toLowerCase();
+    const hay = `${item.locality} ${item.title} ${item.description}`.toLowerCase();
+
+    // Prefer direct match in locality first, then title/description, then nearest within 45km
+    let matched = JHARKHAND_DISTRICTS.find(
+      (c) =>
+        locLower.includes(c.name.toLowerCase()) ||
+        (c.aliases?.some((a) => locLower.includes(a)) ?? false)
+    );
+
+    if (!matched) {
+      matched = JHARKHAND_DISTRICTS.find(
+        (c) =>
+          hay.includes(c.name.toLowerCase()) ||
+          (c.aliases?.some((a) => hay.includes(a)) ?? false)
+      );
+    }
+
+    if (!matched && item.lat && item.lng) {
+      let bestDist = 45;
+      for (const c of JHARKHAND_DISTRICTS) {
+        const d = haversineKm(c.lat, c.lng, item.lat, item.lng);
+        if (d <= bestDist) {
+          bestDist = d;
+          matched = c;
+        }
+      }
+    }
+
+    if (matched) {
+      counts[matched.name] = (counts[matched.name] || 0) + 1;
+    }
+  }
+
+  return counts;
+}
+
 export function generateBookingCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let out = 'RM-';

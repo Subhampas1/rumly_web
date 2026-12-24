@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { MapPin, Navigation, Search, Check, Globe } from 'lucide-react';
 import { GlassBottomSheet } from './GlassBottomSheet';
-import { JHARKHAND_DISTRICTS } from '../utils/helpers';
+import { JHARKHAND_DISTRICTS, countListingsByCity } from '../utils/helpers';
 import { useRoomee } from '../context/RoomeeContext';
 
 interface CityPickerModalProps {
@@ -19,22 +19,32 @@ export const CityPickerModal: React.FC<CityPickerModalProps> = ({
   onSelectCity,
   mode = 'filter',
 }) => {
-  const { setUserCoords, showToast } = useRoomee();
+  const { listings, setUserCoords, showToast } = useRoomee();
   const [query, setQuery] = useState('');
   const [locating, setLocating] = useState(false);
 
   const isSelectMode = mode === 'select';
 
+  const listingCounts = useMemo(() => countListingsByCity(listings), [listings]);
+
+  const sortedDistricts = useMemo(() => {
+    return [...JHARKHAND_DISTRICTS].sort((a, b) => {
+      const diff = (listingCounts[b.name] || 0) - (listingCounts[a.name] || 0);
+      if (diff !== 0) return diff;
+      return a.name.localeCompare(b.name);
+    });
+  }, [listingCounts]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return JHARKHAND_DISTRICTS;
-    return JHARKHAND_DISTRICTS.filter(
+    if (!q) return sortedDistricts;
+    return sortedDistricts.filter(
       (c) =>
         c.name.toLowerCase().includes(q) ||
         c.subtitle.toLowerCase().includes(q) ||
         c.aliases?.some((a) => a.includes(q))
     );
-  }, [query]);
+  }, [query, sortedDistricts]);
 
   const handleUseCurrentLocation = () => {
     if (!navigator.geolocation) {
@@ -164,6 +174,7 @@ export const CityPickerModal: React.FC<CityPickerModalProps> = ({
 
           {filtered.map((item) => {
             const active = selectedCity.toLowerCase() === item.name.toLowerCase();
+            const count = listingCounts[item.name] || 0;
             return (
               <button
                 key={item.name}
@@ -172,7 +183,7 @@ export const CityPickerModal: React.FC<CityPickerModalProps> = ({
                   setQuery('');
                   onClose();
                 }}
-                className={`w-full flex items-center justify-between p-3.5 rounded-[20px] glass-surface cursor-pointer transition ${
+                className={`w-full flex items-center justify-between gap-2 p-3.5 rounded-[20px] glass-surface cursor-pointer transition ${
                   active ? 'ring-2 ring-[var(--accent)]' : 'hover:opacity-95'
                 }`}
               >
@@ -187,7 +198,14 @@ export const CityPickerModal: React.FC<CityPickerModalProps> = ({
                     </div>
                   </div>
                 </div>
-                {active && <Check className="w-4 h-4 text-[var(--accent)] shrink-0" />}
+                <div className="flex items-center gap-2 shrink-0">
+                  {count > 0 && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent-container)] text-[var(--on-accent-container)] font-ui text-[11px] font-semibold tabular-nums">
+                      {count} {count === 1 ? 'stay' : 'stays'}
+                    </span>
+                  )}
+                  {active && <Check className="w-4 h-4 text-[var(--accent)] shrink-0" />}
+                </div>
               </button>
             );
           })}
