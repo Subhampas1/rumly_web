@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Camera,
@@ -22,8 +22,12 @@ import {
   parseImageUrls,
   uploadListingPhotos,
 } from '../utils/helpers';
-import { LeafletMap } from '../components/LeafletMap';
+import { clampNumber, isSafeHttpUrl, sanitizeText } from '../utils/security';
 import { CityPickerModal } from '../components/CityPickerModal';
+
+const LeafletMap = lazy(() =>
+  import('../components/LeafletMap').then((m) => ({ default: m.LeafletMap }))
+);
 
 interface AddPropertyModalProps {
   open: boolean;
@@ -61,6 +65,13 @@ export const AddPropertyModal: React.FC<AddPropertyModalProps> = ({
 
   const [cityModalOpen, setCityModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const mapAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      mapAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -128,21 +139,27 @@ export const AddPropertyModal: React.FC<AddPropertyModalProps> = ({
   };
 
   const searchMapLocation = async () => {
-    const q = mapQuery.trim();
+    const q = sanitizeText(mapQuery, 120);
     if (!q) return;
+    mapAbortRef.current?.abort();
+    const controller = new AbortController();
+    mapAbortRef.current = controller;
     try {
       const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`,
+        { signal: controller.signal }
       );
+      if (!res.ok) throw new Error('Map lookup unavailable');
       const data = await res.json();
       if (Array.isArray(data) && data[0]) {
-        setLat(Number(parseFloat(data[0].lat).toFixed(6)));
-        setLng(Number(parseFloat(data[0].lon).toFixed(6)));
+        setLat(Number(clampNumber(parseFloat(data[0].lat), -90, 90, 23.9924).toFixed(6)));
+        setLng(Number(clampNumber(parseFloat(data[0].lon), -180, 180, 85.3637).toFixed(6)));
         showToast('Map centered on search result', 'success');
       } else {
         showToast('Location not found on map', 'info');
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
       showToast('Map search failed', 'error');
     }
   };
@@ -179,27 +196,31 @@ export const AddPropertyModal: React.FC<AddPropertyModalProps> = ({
           firebaseUser.email
         );
       }
-      const allUrls = [...existingUrls, ...uploadedUrls].slice(0, 5);
-      const fullLocality = locality.toLowerCase().includes(city.toLowerCase())
-        ? locality.trim()
-        : `${locality.trim()}, ${city}`;
+      const allUrls = [...existingUrls, ...uploadedUrls]
+        .filter((u) => isSafeHttpUrl(u))
+        .slice(0, 5);
+      const cleanTitle = sanitizeText(title, 120);
+      const cleanLocality = sanitizeText(locality, 100);
+      const fullLocality = cleanLocality.toLowerCase().includes(city.toLowerCase())
+        ? cleanLocality
+        : `${cleanLocality}, ${city}`;
 
       const payload = {
-        title: title.trim(),
-        description: description.trim(),
+        title: cleanTitle,
+        description: sanitizeText(description, 1200),
         locality: fullLocality,
-        rentPerMonth: Number(rentPerMonth) || 0,
-        deposit: isFlat ? Number(deposit) || 0 : 0,
+        rentPerMonth: clampNumber(Number(rentPerMonth), 500, 500000, 0),
+        deposit: isFlat ? clampNumber(Number(deposit), 0, 2000000, 0) : 0,
         roomType,
-        roomsAvailable: Math.max(0, roomsAvailable),
-        availableInDays: roomsAvailable === 0 ? availableInDays : 0,
+        roomsAvailable: clampNumber(roomsAvailable, 0, 500, 0),
+        availableInDays: roomsAvailable === 0 ? clampNumber(availableInDays, 0, 365, 0) : 0,
         genderAllowed: isFlat ? 'All' : genderAllowed,
         amenities: amenities.join(', '),
-        ownerName: ownerName.trim() || userProfile?.name || 'Rumly Host',
+        ownerName: sanitizeText(ownerName || userProfile?.name || 'Rumly Host', 80),
         ownerPhone: '', // Kept private on public listings
         ownerEmail: editingListing?.ownerEmail || firebaseUser.email.toLowerCase(),
-        lat,
-        lng,
+        lat: clampNumber(lat, -90, 90, 23.9924),
+        lng: clampNumber(lng, -180, 180, 85.3637),
         isVerified: editingListing ? editingListing.isVerified : false,
         imageUrl: allUrls[0] || '',
         imageUrls: allUrls.join(', '),
@@ -274,7 +295,7 @@ export const AddPropertyModal: React.FC<AddPropertyModalProps> = ({
                 <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
               {existingUrls.map((url, idx) => (
                 <div key={url} className="relative h-24 rounded-[16px] overflow-hidden">
-                  <img src={url} alt="Existing stay" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                  <img src={url} alt="Existing stay" referrerPolicy="no-referrer" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                   <button
                     type="button"
                     onClick={() => setExistingUrls((prev) => prev.filter((_, i) => i !== idx))}
@@ -529,16 +550,18 @@ export const AddPropertyModal: React.FC<AddPropertyModalProps> = ({
               </button>
             </div>
 
-            <LeafletMap
-              lat={lat}
-              lng={lng}
-              interactive
-              onChange={(nextLat, nextLng) => {
-                setLat(nextLat);
-                setLng(nextLng);
-              }}
-              heightClass="h-48"
-            />
+            <Suspense fallback={<div className="h-48 rounded-[18px] skeleton-shimmer" />}>
+              <LeafletMap
+                lat={lat}
+                lng={lng}
+                interactive
+                onChange={(nextLat, nextLng) => {
+                  setLat(nextLat);
+                  setLng(nextLng);
+                }}
+                heightClass="h-48"
+              />
+            </Suspense>
           </div>
 
           {/* Amenities & Description */}

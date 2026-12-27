@@ -2,7 +2,34 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
+import zlib from 'zlib';
 import {defineConfig} from 'vite';
+
+const COMPRESSIBLE_EXTENSIONS = new Set(['.js', '.mjs', '.css', '.html', '.svg', '.json']);
+const MIN_COMPRESS_BYTES = 1024;
+
+function writeBrotliFiles(dir: string): void {
+  if (!fs.existsSync(dir)) return;
+  for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      writeBrotliFiles(fullPath);
+      continue;
+    }
+    const ext = path.extname(entry.name).toLowerCase();
+    if (!COMPRESSIBLE_EXTENSIONS.has(ext) || entry.name.endsWith('.br')) continue;
+    const raw = fs.readFileSync(fullPath);
+    if (raw.length < MIN_COMPRESS_BYTES) continue;
+    const compressed = zlib.brotliCompressSync(raw, {
+      params: {
+        [zlib.constants.BROTLI_PARAM_QUALITY]: 11,
+      },
+    });
+    if (compressed.length < raw.length) {
+      fs.writeFileSync(`${fullPath}.br`, compressed);
+    }
+  }
+}
 
 export default defineConfig(() => {
   return {
@@ -25,6 +52,16 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+        },
+      },
+      {
+        name: 'brotli-precompress',
+        apply: 'build',
+        closeBundle(error?: Error): void {
+          if (error) {
+            return;
+          }
+          writeBrotliFiles(path.resolve(__dirname, 'dist'));
         },
       },
     ],

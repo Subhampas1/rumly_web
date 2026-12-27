@@ -5,6 +5,7 @@ import { db, handleFirestoreError, OperationType } from '../firebase/config';
 import { useRoomee } from '../context/RoomeeContext';
 import type { ChatMessage } from '../types/roomee';
 import { formatRelativeTime } from '../utils/helpers';
+import { sanitizePhoneForTel } from '../utils/security';
 import { t } from '../utils/i18n';
 
 interface InboxScreenProps {
@@ -21,7 +22,7 @@ export const InboxScreen: React.FC<InboxScreenProps> = ({
   onRequireAuth,
   onOpenChat,
 }) => {
-  const { firebaseUser, messages, visitRequests, listings, language, showToast } =
+  const { firebaseUser, messages, visitRequests, listingsById, language, showToast } =
     useRoomee();
   const [activeTab, setActiveTab] = useState<'messages' | 'calls'>('messages');
   const myEmail = firebaseUser?.email?.toLowerCase() ?? '';
@@ -153,7 +154,7 @@ export const InboxScreen: React.FC<InboxScreenProps> = ({
             </div>
           ) : (
             chatThreads.map((thread) => {
-              const prop = listings.find((l) => l.id === thread.propertyId);
+              const prop = listingsById.get(thread.propertyId);
               const peer =
                 myEmail === thread.ownerEmail
                   ? thread.finderEmail
@@ -178,6 +179,8 @@ export const InboxScreen: React.FC<InboxScreenProps> = ({
                       src={prop.imageUrl}
                       alt={prop.title}
                       referrerPolicy="no-referrer"
+                      loading="lazy"
+                      decoding="async"
                       className="w-13 h-13 rounded-[16px] object-cover shrink-0"
                     />
                   ) : (
@@ -278,9 +281,9 @@ export const InboxScreen: React.FC<InboxScreenProps> = ({
 
                     {isHost && (
                       <div className="flex items-center gap-2">
-                        {cb.requesterPhone && (
+                        {sanitizePhoneForTel(cb.requesterPhone) && (
                           <a
-                            href={`tel:${cb.requesterPhone}`}
+                            href={`tel:${sanitizePhoneForTel(cb.requesterPhone)}`}
                             className="h-8 px-3 rounded-full bg-[var(--accent)] text-[var(--on-accent)] font-ui text-xs font-semibold inline-flex items-center gap-1"
                           >
                             <PhoneCall className="w-3 h-3" />

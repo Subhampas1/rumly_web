@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowLeft,
@@ -31,8 +31,12 @@ import {
   parseAmenities,
   parseImageUrls,
 } from '../utils/helpers';
-import { LeafletMap } from '../components/LeafletMap';
+import { buildSafeGoogleMapsUrl, clampNumber, sanitizeText } from '../utils/security';
 import { GlassBottomSheet } from '../components/GlassBottomSheet';
+
+const LeafletMap = lazy(() =>
+  import('../components/LeafletMap').then((m) => ({ default: m.LeafletMap }))
+);
 
 interface PropertyDetailsModalProps {
   listing: Listing | null;
@@ -104,6 +108,11 @@ export const PropertyDetailsModal: React.FC<PropertyDetailsModalProps> = ({
     }
     setSubmitting(true);
     const now = Date.now();
+    const cleanPhone = sanitizeText(phoneInput || userProfile?.phone || '', 20);
+    const cleanNotes = sanitizeText(notes, 400);
+    const maxRooms = Math.max(1, listing.roomsAvailable || 1);
+    const safeRooms = clampNumber(roomsRequested, 1, maxRooms, 1);
+    const safeDuration = clampNumber(stayDurationMonths, 1, 36, 6);
     const payload = {
       propertyId: listing.id,
       propertyTitle: listing.title,
@@ -112,19 +121,22 @@ export const PropertyDetailsModal: React.FC<PropertyDetailsModalProps> = ({
       bookingType: actionType,
       date: actionType === 'Callback Request' ? new Date().toISOString().slice(0, 10) : date,
       timeSlot: actionType === 'Callback Request' ? 'As soon as possible' : timeSlot,
-      roomsRequested: actionType === 'Book Room' ? roomsRequested : 1,
-      stayDurationMonths: actionType === 'Book Room' ? stayDurationMonths : 1,
+      roomsRequested: actionType === 'Book Room' ? safeRooms : 1,
+      stayDurationMonths: actionType === 'Book Room' ? safeDuration : 1,
       monthlyRent: listing.rentPerMonth,
       securityDeposit: isFlat ? listing.deposit : 0,
-      notes: notes.trim(),
+      notes: cleanNotes,
       hostResponseNote: '',
       bookingCode: generateBookingCode(),
       createdAt: now,
       updatedAt: now,
       status: 'Pending',
       requesterEmail: firebaseUser.email.toLowerCase(),
-      requesterName: userProfile?.name || firebaseUser.displayName || firebaseUser.email.split('@')[0],
-      requesterPhone: phoneInput.trim() || userProfile?.phone || '',
+      requesterName: sanitizeText(
+        userProfile?.name || firebaseUser.displayName || firebaseUser.email.split('@')[0],
+        80
+      ),
+      requesterPhone: cleanPhone,
       requesterUid: firebaseUser.uid,
       ownerEmail: listing.ownerEmail.toLowerCase(),
     };
@@ -160,6 +172,7 @@ export const PropertyDetailsModal: React.FC<PropertyDetailsModalProps> = ({
                   src={photos[photoIndex] || photos[0]}
                   alt={listing.title}
                   referrerPolicy="no-referrer"
+                  decoding="async"
                   onClick={() => setLightboxOpen(true)}
                   className="w-full h-full object-cover cursor-zoom-in"
                 />
@@ -262,9 +275,9 @@ export const PropertyDetailsModal: React.FC<PropertyDetailsModalProps> = ({
                       {mapExpanded ? 'Compact Map' : 'View in Map'}
                     </button>
                     <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${listing.lat || 23.9924},${listing.lng || 85.3637}`}
+                      href={buildSafeGoogleMapsUrl(listing.lat || 23.9924, listing.lng || 85.3637)}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="px-3 py-1.5 rounded-full glass-elevated font-ui text-xs font-semibold inline-flex items-center gap-1 text-[var(--text-primary)]"
                     >
                       Open in Maps
@@ -272,13 +285,15 @@ export const PropertyDetailsModal: React.FC<PropertyDetailsModalProps> = ({
                     </a>
                   </div>
                 </div>
-                <LeafletMap
-                  lat={listing.lat || 23.9924}
-                  lng={listing.lng || 85.3637}
-                  interactive={mapExpanded}
-                  heightClass={mapExpanded ? 'h-72' : 'h-48'}
-                  markerTitle={listing.title}
-                />
+                <Suspense fallback={<div className={`${mapExpanded ? 'h-72' : 'h-48'} rounded-[18px] skeleton-shimmer`} />}>
+                  <LeafletMap
+                    lat={listing.lat || 23.9924}
+                    lng={listing.lng || 85.3637}
+                    interactive={mapExpanded}
+                    heightClass={mapExpanded ? 'h-72' : 'h-48'}
+                    markerTitle={listing.title}
+                  />
+                </Suspense>
               </div>
 
               {listing.description && (
@@ -382,9 +397,9 @@ export const PropertyDetailsModal: React.FC<PropertyDetailsModalProps> = ({
                     {mapExpanded ? 'Compact Map' : 'View in Map'}
                   </button>
                   <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${listing.lat || 23.9924},${listing.lng || 85.3637}`}
+                    href={buildSafeGoogleMapsUrl(listing.lat || 23.9924, listing.lng || 85.3637)}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="px-3 py-1.5 rounded-full glass-elevated font-ui text-xs font-semibold inline-flex items-center gap-1 text-[var(--text-primary)]"
                   >
                     Open in Maps
@@ -392,13 +407,15 @@ export const PropertyDetailsModal: React.FC<PropertyDetailsModalProps> = ({
                   </a>
                 </div>
               </div>
-              <LeafletMap
-                lat={listing.lat || 23.9924}
-                lng={listing.lng || 85.3637}
-                interactive={mapExpanded}
-                heightClass={mapExpanded ? 'h-64' : 'h-40'}
-                markerTitle={listing.title}
-              />
+              <Suspense fallback={<div className={`${mapExpanded ? 'h-64' : 'h-40'} rounded-[18px] skeleton-shimmer`} />}>
+                <LeafletMap
+                  lat={listing.lat || 23.9924}
+                  lng={listing.lng || 85.3637}
+                  interactive={mapExpanded}
+                  heightClass={mapExpanded ? 'h-64' : 'h-40'}
+                  markerTitle={listing.title}
+                />
+              </Suspense>
             </div>
 
             {/* Amenities */}
@@ -527,6 +544,7 @@ export const PropertyDetailsModal: React.FC<PropertyDetailsModalProps> = ({
               src={photos[photoIndex] || photos[0]}
               alt={listing.title}
               referrerPolicy="no-referrer"
+              decoding="async"
               className="max-w-full max-h-[82vh] rounded-2xl object-contain"
             />
           </motion.div>

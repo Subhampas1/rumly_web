@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   ChevronDown,
@@ -23,6 +23,8 @@ import {
   parseAmenities,
 } from '../utils/helpers';
 import { t } from '../utils/i18n';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { sanitizeSearchInput } from '../utils/security';
 import { RoomCard } from '../components/RoomCard';
 import { CityPickerModal } from '../components/CityPickerModal';
 import { FilterSheet } from '../components/FilterSheet';
@@ -46,6 +48,9 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
     listings,
     listingsLoading,
     listingsError,
+    hasMoreListingsFromServer,
+    loadingMoreListings,
+    loadMoreListings,
     refreshListings,
     savedIds,
     toggleSaved,
@@ -71,6 +76,26 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
   const pullActiveRef = useRef(false);
   const PULL_THRESHOLD = 64;
   const PULL_MAX = 96;
+
+  const debouncedSearch = useDebouncedValue(filters.searchQuery, 250);
+  const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [
+    debouncedSearch,
+    filters.selectedCity,
+    filters.gender,
+    filters.maxBudget,
+    filters.roomTypes,
+    filters.locality,
+    filters.maxDistanceKm,
+    filters.sortBy,
+    filters.onlyVerified,
+    filters.onlyAvailable,
+    filters.onlySaved,
+    filters.amenities,
+  ]);
 
   const isHostOrAdmin =
     userProfile?.role === 'Room Lister' || userProfile?.role === 'Admin';
@@ -107,7 +132,7 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
   }, [userCoords, filters.selectedCity]);
 
   const filteredListings = useMemo(() => {
-    const q = filters.searchQuery.trim().toLowerCase();
+    const q = sanitizeSearchInput(debouncedSearch);
 
     const list = listings.filter((item) => {
       if (q) {
@@ -147,7 +172,7 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
 
       if (filters.onlyVerified && !item.isVerified) return false;
       if (filters.onlyAvailable && isFullListing(item)) return false;
-      if (filters.onlySaved && !savedIds.includes(item.id)) return false;
+      if (filters.onlySaved && !savedSet.has(item.id)) return false;
 
       if (filters.amenities.length > 0) {
         const itemAm = parseAmenities(item.amenities).map((a) => a.toLowerCase());
@@ -174,10 +199,19 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
       }
       return 0;
     });
-  }, [listings, filters, savedIds, hubCoords]);
+  }, [listings, filters, debouncedSearch, savedSet, hubCoords]);
 
   const displayedListings = filteredListings.slice(0, visibleCount);
-  const hasMore = visibleCount < filteredListings.length;
+  const hasMoreClient = visibleCount < filteredListings.length;
+  const hasMore = hasMoreClient || hasMoreListingsFromServer;
+
+  const handleLoadMore = async () => {
+    const nextVisible = visibleCount + PAGE_SIZE;
+    setVisibleCount(nextVisible);
+    if (hasMoreListingsFromServer && nextVisible >= filteredListings.length) {
+      await loadMoreListings();
+    }
+  };
 
   const handleRefresh = async () => {
     if (refreshing) return;
@@ -645,7 +679,7 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
               <RoomCard
                 key={listing.id}
                 listing={listing}
-                isSaved={savedIds.includes(listing.id)}
+                isSaved={savedSet.has(listing.id)}
                 onToggleSaved={toggleSaved}
                 onOpen={onOpenListing}
               />
@@ -656,10 +690,15 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
         {hasMore && (
           <div className="pt-2 flex justify-center">
             <button
-              onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
-              className="px-6 h-11 rounded-full glass-surface font-ui text-xs font-semibold text-[var(--accent)] cursor-pointer hover:opacity-90"
+              onClick={handleLoadMore}
+              disabled={loadingMoreListings}
+              className="px-6 h-11 rounded-full glass-surface font-ui text-xs font-semibold text-[var(--accent)] cursor-pointer hover:opacity-90 disabled:opacity-60"
             >
-              {t(language, 'loadMore')} ({filteredListings.length - visibleCount} left)
+              {loadingMoreListings
+                ? 'Loading more stays…'
+                : hasMoreClient
+                ? `${t(language, 'loadMore')} (${filteredListings.length - visibleCount}${hasMoreListingsFromServer ? '+' : ''} left)`
+                : t(language, 'loadMore')}
             </button>
           </div>
         )}

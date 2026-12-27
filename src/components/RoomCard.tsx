@@ -50,6 +50,7 @@ export const RoomCard: React.FC<RoomCardProps> = ({
           alt={listing.title}
           referrerPolicy="no-referrer"
           loading="lazy"
+          decoding="async"
           onError={() => setImgError(true)}
           className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
         />

@@ -1,19 +1,48 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { RoomeeProvider, useRoomee } from './context/RoomeeContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { BottomDock } from './components/BottomDock';
-import { AuthSheet } from './components/AuthSheet';
-import { ChatSheet, type ActiveChatTarget } from './components/ChatSheet';
+import type { ActiveChatTarget } from './components/ChatSheet';
 import { ExploreScreen } from './screens/ExploreScreen';
-import { BookingsScreen } from './screens/BookingsScreen';
-import { InboxScreen } from './screens/InboxScreen';
-import { ProfileScreen } from './screens/ProfileScreen';
-import { PropertyDetailsModal } from './screens/PropertyDetailsModal';
-import { NotificationsScreen } from './screens/NotificationsScreen';
-import { AddPropertyModal } from './screens/AddPropertyModal';
-import { AdminDashboardModal } from './screens/AdminDashboardModal';
 import type { AppNotification, Listing, MainTab } from './types/roomee';
+
+const BookingsScreen = lazy(() =>
+  import('./screens/BookingsScreen').then((m) => ({ default: m.BookingsScreen }))
+);
+const InboxScreen = lazy(() =>
+  import('./screens/InboxScreen').then((m) => ({ default: m.InboxScreen }))
+);
+const ProfileScreen = lazy(() =>
+  import('./screens/ProfileScreen').then((m) => ({ default: m.ProfileScreen }))
+);
+const PropertyDetailsModal = lazy(() =>
+  import('./screens/PropertyDetailsModal').then((m) => ({ default: m.PropertyDetailsModal }))
+);
+const NotificationsScreen = lazy(() =>
+  import('./screens/NotificationsScreen').then((m) => ({ default: m.NotificationsScreen }))
+);
+const AddPropertyModal = lazy(() =>
+  import('./screens/AddPropertyModal').then((m) => ({ default: m.AddPropertyModal }))
+);
+const AdminDashboardModal = lazy(() =>
+  import('./screens/AdminDashboardModal').then((m) => ({ default: m.AdminDashboardModal }))
+);
+const ChatSheet = lazy(() =>
+  import('./components/ChatSheet').then((m) => ({ default: m.ChatSheet }))
+);
+const AuthSheet = lazy(() =>
+  import('./components/AuthSheet').then((m) => ({ default: m.AuthSheet }))
+);
+
+const GlassLoader: React.FC = () => (
+  <div className="w-full h-full flex items-center justify-center p-6">
+    <div className="glass-elevated px-5 py-3 rounded-full flex items-center gap-2.5 text-xs font-ui font-semibold text-[var(--text-secondary)]">
+      <span className="w-3.5 h-3.5 rounded-full border-2 border-[var(--accent)] border-t-transparent animate-spin" />
+      <span>Loading…</span>
+    </div>
+  </div>
+);
 
 function tabFromPath(pathname: string): MainTab {
   if (pathname.startsWith('/bookings')) return 'bookings';
@@ -33,7 +62,7 @@ const RoomeeShell: React.FC = () => {
     userProfile,
     visitRequests,
     messages,
-    listings,
+    listingsById,
     setFilters,
     language,
     toasts,
@@ -95,7 +124,7 @@ const RoomeeShell: React.FC = () => {
   const handleNotificationSelect = (notif: AppNotification) => {
     setNotificationsOpen(false);
     if (notif.targetChat) {
-      const prop = listings.find((l) => l.id === notif.targetChat?.propertyId);
+      const prop = listingsById.get(notif.targetChat.propertyId);
       setChatTarget({
         propertyId: notif.targetChat.propertyId,
         propertyTitle: prop?.title || 'Stay Inquiry',
@@ -110,7 +139,7 @@ const RoomeeShell: React.FC = () => {
       return;
     }
     if (notif.targetPropertyId) {
-      const prop = listings.find((l) => l.id === notif.targetPropertyId);
+      const prop = listingsById.get(notif.targetPropertyId);
       if (prop) setSelectedListing(prop);
     }
   };
@@ -156,89 +185,118 @@ const RoomeeShell: React.FC = () => {
           )}
 
           {activeTab === 'bookings' && (
-            <BookingsScreen
-              onRequireAuth={() => setAuthOpen(true)}
-              onOpenChat={(target) => setChatTarget(target)}
-              onOpenListing={(l) => setSelectedListing(l)}
-            />
+            <Suspense fallback={<GlassLoader />}>
+              <BookingsScreen
+                onRequireAuth={() => setAuthOpen(true)}
+                onOpenChat={(target) => setChatTarget(target)}
+                onOpenListing={(l) => setSelectedListing(l)}
+              />
+            </Suspense>
           )}
 
           {activeTab === 'inbox' && (
-            <InboxScreen
-              onRequireAuth={() => setAuthOpen(true)}
-              onOpenChat={(target) => setChatTarget(target)}
-            />
+            <Suspense fallback={<GlassLoader />}>
+              <InboxScreen
+                onRequireAuth={() => setAuthOpen(true)}
+                onOpenChat={(target) => setChatTarget(target)}
+              />
+            </Suspense>
           )}
 
           {activeTab === 'profile' && (
-            <ProfileScreen
-              onOpenAuth={() => setAuthOpen(true)}
-              onGoBookings={() => navigateTab('bookings')}
-              onGoSavedExplore={() => {
-                setFilters((p) => ({ ...p, onlySaved: true }));
-                navigateTab('explore');
-              }}
-              onOpenAddProperty={() => {
-                setEditingListing(null);
-                setAddPropertyOpen(true);
-              }}
-              onOpenAdmin={() => setAdminOpen(true)}
-            />
+            <Suspense fallback={<GlassLoader />}>
+              <ProfileScreen
+                onOpenAuth={() => setAuthOpen(true)}
+                onGoBookings={() => navigateTab('bookings')}
+                onGoSavedExplore={() => {
+                  setFilters((p) => ({ ...p, onlySaved: true }));
+                  navigateTab('explore');
+                }}
+                onOpenAddProperty={() => {
+                  setEditingListing(null);
+                  setAddPropertyOpen(true);
+                }}
+                onOpenAdmin={() => setAdminOpen(true)}
+              />
+            </Suspense>
           )}
         </main>
       </div>
 
-      {/* Overlays & Modals */}
-      <PropertyDetailsModal
-        listing={selectedListing}
-        onClose={() => setSelectedListing(null)}
-        onRequireAuth={() => setAuthOpen(true)}
-        onOpenChat={(l) => {
-          if (!myEmail) {
-            setAuthOpen(true);
-            return;
-          }
-          setChatTarget({
-            propertyId: l.id,
-            propertyTitle: l.title,
-            finderEmail: myEmail,
-            ownerEmail: l.ownerEmail,
-          });
-        }}
-        onBookingCreated={() => {
-          setSelectedListing(null);
-          navigateTab('bookings');
-        }}
-      />
-
-      {notificationsOpen && (
-        <NotificationsScreen
-          onClose={() => setNotificationsOpen(false)}
-          onSelectNotification={handleNotificationSelect}
-        />
+      {/* Overlays & Modals (mounted lazily only when needed) */}
+      {selectedListing && (
+        <Suspense fallback={null}>
+          <PropertyDetailsModal
+            listing={selectedListing}
+            onClose={() => setSelectedListing(null)}
+            onRequireAuth={() => setAuthOpen(true)}
+            onOpenChat={(l) => {
+              if (!myEmail) {
+                setAuthOpen(true);
+                return;
+              }
+              setChatTarget({
+                propertyId: l.id,
+                propertyTitle: l.title,
+                finderEmail: myEmail,
+                ownerEmail: l.ownerEmail,
+              });
+            }}
+            onBookingCreated={() => {
+              setSelectedListing(null);
+              navigateTab('bookings');
+            }}
+          />
+        </Suspense>
       )}
 
-      <AddPropertyModal
-        open={addPropertyOpen}
-        editingListing={editingListing}
-        onClose={() => {
-          setAddPropertyOpen(false);
-          setEditingListing(null);
-        }}
-      />
+      {notificationsOpen && (
+        <Suspense fallback={null}>
+          <NotificationsScreen
+            onClose={() => setNotificationsOpen(false)}
+            onSelectNotification={handleNotificationSelect}
+          />
+        </Suspense>
+      )}
 
-      <AdminDashboardModal
-        open={adminOpen}
-        onClose={() => setAdminOpen(false)}
-        onEditListing={(l) => {
-          setAdminOpen(false);
-          setEditingListing(l);
-          setAddPropertyOpen(true);
-        }}
-      />
+      {addPropertyOpen && (
+        <Suspense fallback={null}>
+          <AddPropertyModal
+            open={addPropertyOpen}
+            editingListing={editingListing}
+            onClose={() => {
+              setAddPropertyOpen(false);
+              setEditingListing(null);
+            }}
+          />
+        </Suspense>
+      )}
 
-      <ChatSheet target={chatTarget} onClose={() => setChatTarget(null)} />
-      <AuthSheet open={authOpen} onClose={() => setAuthOpen(false)} />
+      {adminOpen && (
+        <Suspense fallback={null}>
+          <AdminDashboardModal
+            open={adminOpen}
+            onClose={() => setAdminOpen(false)}
+            onEditListing={(l) => {
+              setAdminOpen(false);
+              setEditingListing(l);
+              setAddPropertyOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
+
+      {chatTarget && (
+        <Suspense fallback={null}>
+          <ChatSheet target={chatTarget} onClose={() => setChatTarget(null)} />
+        </Suspense>
+      )}
+
+      {authOpen && (
+        <Suspense fallback={null}>
+          <AuthSheet open={authOpen} onClose={() => setAuthOpen(false)} />
+        </Suspense>
+      )}
 
       {/* Toast Stack */}
       <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-full max-w-[380px] px-4 pointer-events-none space-y-2">

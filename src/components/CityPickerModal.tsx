@@ -3,6 +3,8 @@ import { MapPin, Navigation, Search, Check, Globe } from 'lucide-react';
 import { GlassBottomSheet } from './GlassBottomSheet';
 import { JHARKHAND_DISTRICTS, countListingsByCity } from '../utils/helpers';
 import { useRoomee } from '../context/RoomeeContext';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { sanitizeSearchInput } from '../utils/security';
 
 interface CityPickerModalProps {
   open: boolean;
@@ -35,8 +37,10 @@ export const CityPickerModal: React.FC<CityPickerModalProps> = ({
     });
   }, [listingCounts]);
 
+  const debouncedQuery = useDebouncedValue(query, 180);
+
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = sanitizeSearchInput(debouncedQuery);
     if (!q) return sortedDistricts;
     return sortedDistricts.filter(
       (c) =>
@@ -44,7 +48,7 @@ export const CityPickerModal: React.FC<CityPickerModalProps> = ({
         c.subtitle.toLowerCase().includes(q) ||
         c.aliases?.some((a) => a.includes(q))
     );
-  }, [query, sortedDistricts]);
+  }, [debouncedQuery, sortedDistricts]);
 
   const handleUseCurrentLocation = () => {
     if (!navigator.geolocation) {

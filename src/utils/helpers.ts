@@ -1,6 +1,7 @@
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../firebase/config';
 import type { Listing, RoomType } from '../types/roomee';
+import { isSafeHttpUrl } from './security';
 
 export interface JharkhandDistrict {
   name: string;
@@ -222,14 +223,15 @@ export function parseImageUrls(listing: Pick<Listing, 'imageUrl' | 'imageUrls'>)
     listing.imageUrls
       .split(',')
       .map((u) => u.trim())
-      .filter((u) => u.startsWith('http://') || u.startsWith('https://') || u.startsWith('/'))
+      .filter((u) => isSafeHttpUrl(u))
       .forEach((u) => {
         if (!urls.includes(u)) urls.push(u);
       });
   }
-  if (listing.imageUrl && (listing.imageUrl.startsWith('http://') || listing.imageUrl.startsWith('https://') || listing.imageUrl.startsWith('/'))) {
-    if (!urls.includes(listing.imageUrl)) {
-      urls.unshift(listing.imageUrl);
+  if (listing.imageUrl && isSafeHttpUrl(listing.imageUrl)) {
+    const trimmed = listing.imageUrl.trim();
+    if (!urls.includes(trimmed)) {
+      urls.unshift(trimmed);
     }
   }
   return urls;
@@ -347,11 +349,31 @@ export function formatRelativeTime(ms: number): string {
   return new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 }
 
-export async function compressImageToJpegBlob(file: File, maxDim = 1440, quality = 0.82): Promise<Blob> {
+export interface CompressedImageResult {
+  blob: Blob;
+  contentType: 'image/webp' | 'image/jpeg';
+  extension: 'webp' | 'jpg';
+}
+
+function encodeCanvasBlob(
+  canvas: HTMLCanvasElement,
+  mimeType: 'image/webp' | 'image/jpeg',
+  quality: number
+): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), mimeType, quality);
+  });
+}
+
+export async function compressImageToWebpBlob(
+  file: File,
+  maxDim = 1440,
+  quality = 0.8
+): Promise<CompressedImageResult> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     const url = URL.createObjectURL(file);
-    img.onload = () => {
+    img.onload = async () => {
       URL.revokeObjectURL(url);
       let { width, height } = img;
       if (width > maxDim || height > maxDim) {
@@ -372,14 +394,22 @@ export async function compressImageToJpegBlob(file: File, maxDim = 1440, quality
         return;
       }
       ctx.drawImage(img, 0, 0, width, height);
-      canvas.toBlob(
-        (blob) => {
-          if (blob) resolve(blob);
-          else reject(new Error('JPEG compression failed'));
-        },
-        'image/jpeg',
-        quality
-      );
+
+      try {
+        const webpBlob = await encodeCanvasBlob(canvas, 'image/webp', quality);
+        if (webpBlob && webpBlob.type === 'image/webp') {
+          resolve({ blob: webpBlob, contentType: 'image/webp', extension: 'webp' });
+          return;
+        }
+        const jpegBlob = await encodeCanvasBlob(canvas, 'image/jpeg', 0.82);
+        if (jpegBlob) {
+          resolve({ blob: jpegBlob, contentType: 'image/jpeg', extension: 'jpg' });
+        } else {
+          reject(new Error('Image compression failed'));
+        }
+      } catch (err) {
+        reject(err instanceof Error ? err : new Error('Image compression failed'));
+      }
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
@@ -389,22 +419,38 @@ export async function compressImageToJpegBlob(file: File, maxDim = 1440, quality
   });
 }
 
+export async function compressImageToJpegBlob(file: File, maxDim = 1440, quality = 0.82): Promise<Blob> {
+  const result = await compressImageToWebpBlob(file, maxDim, quality);
+  return result.blob;
+}
+
 export async function uploadListingPhotos(
   files: File[],
   ownerEmail: string,
   onProgress?: (done: number, total: number) => void
 ): Promise<string[]> {
-  const limited = files.slice(0, 5);
-  const safeEmail = (ownerEmail || 'host').toLowerCase().replace(/[^a-z0-9@._-]/g, '_');
-  const uploaded: string[] = [];
-  for (let i = 0; i < limited.length; i++) {
-    const blob = await compressImageToJpegBlob(limited[i]);
-    const path = `listings/${safeEmail}/${Date.now()}_${i}.jpg`;
-    const storageRef = ref(storage, path);
-    await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
-    const downloadUrl = await getDownloadURL(storageRef);
-    uploaded.push(downloadUrl);
-    onProgress?.(i + 1, limited.length);
-  }
-  return uploaded;
+  const limited = files
+    .filter((f) => f.type.startsWith('image/'))
+    .slice(0, 5);
+  if (limited.length === 0) return [];
+
+  const safeEmail = (ownerEmail || 'host').toLowerCase().replace(/[^a-z0-9._-]/g, '_');
+  const batchStamp = Date.now();
+  let completed = 0;
+
+  return Promise.all(
+    limited.map(async (file, i) => {
+      const { blob, contentType, extension } = await compressImageToWebpBlob(file);
+      const storagePath = `listings/${safeEmail}/${batchStamp}_${i}.${extension}`;
+      const storageRef = ref(storage, storagePath);
+      await uploadBytes(storageRef, blob, {
+        contentType,
+        cacheControl: 'public,max-age=31536000,immutable',
+      });
+      const downloadUrl = await getDownloadURL(storageRef);
+      completed += 1;
+      onProgress?.(completed, limited.length);
+      return downloadUrl;
+    })
+  );
 }

@@ -19,17 +19,21 @@ import {
 import {
   collection,
   doc,
+  documentId,
   getDoc,
   getDocs,
   limit,
   onSnapshot,
+  orderBy,
   query,
   setDoc,
-  updateDoc,
+  startAfter,
   where,
+  type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { auth, db, formatFirestoreError, googleProvider, OperationType, testFirestoreConnection } from '../firebase/config';
 import { JHARKHAND_DISTRICTS } from '../utils/helpers';
+import { sanitizeEmailCandidates, sanitizeText } from '../utils/security';
 import type {
   Announcement,
   AppLanguage,
@@ -75,8 +79,12 @@ interface RoomeeContextValue {
   updateUserProfile: (patch: Partial<UserProfile>) => Promise<void>;
 
   listings: Listing[];
+  listingsById: Map<string, Listing>;
   listingsLoading: boolean;
   listingsError: string | null;
+  hasMoreListingsFromServer: boolean;
+  loadingMoreListings: boolean;
+  loadMoreListings: () => Promise<void>;
   refreshListings: () => Promise<void>;
 
   visitRequests: VisitRequest[];
@@ -120,6 +128,8 @@ const DEFAULT_FILTERS: FilterState = {
   onlySaved: false,
   amenities: [],
 };
+
+const LISTINGS_PAGE_SIZE = 36;
 
 const RoomeeContext = createContext<RoomeeContextValue | null>(null);
 
@@ -203,6 +213,10 @@ export const RoomeeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [listings, setListings] = useState<Listing[]>([]);
   const [listingsLoading, setListingsLoading] = useState(true);
   const [listingsError, setListingsError] = useState<string | null>(null);
+  const [hasMoreListingsFromServer, setHasMoreListingsFromServer] = useState(false);
+  const [loadingMoreListings, setLoadingMoreListings] = useState(false);
+  const lastListingDocRef = React.useRef<QueryDocumentSnapshot | null>(null);
+  const extraListingsRef = React.useRef<Listing[]>([]);
 
   const [visitRequests, setVisitRequests] = useState<VisitRequest[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -329,7 +343,7 @@ export const RoomeeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const authUid = firebaseUser?.uid ?? '';
   useEffect(() => {
     if (!authReady || !userEmailLower) return;
-    const docIdCandidates = Array.from(new Set([userEmailLower, userEmailRaw].filter(Boolean)));
+    const docIdCandidates = sanitizeEmailCandidates([userEmailLower, userEmailRaw]);
     const userRef = doc(db, 'users', userEmailLower);
     const mapProfile = (docId: string, data: Record<string, unknown>): UserProfile => ({
       docId,
@@ -351,13 +365,15 @@ export const RoomeeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         } else {
           // Check if an existing doc in roomee2026 uses original email casing or uid key
           try {
-            const existingSnap = await getDocs(
-              query(collection(db, 'users'), where('email', 'in', docIdCandidates), limit(1))
-            );
-            if (!existingSnap.empty) {
-              const found = existingSnap.docs[0];
-              setUserProfile(mapProfile(found.id, found.data() as Record<string, unknown>));
-              return;
+            if (docIdCandidates.length > 0) {
+              const existingSnap = await getDocs(
+                query(collection(db, 'users'), where('email', 'in', docIdCandidates), limit(1))
+              );
+              if (!existingSnap.empty) {
+                const found = existingSnap.docs[0];
+                setUserProfile(mapProfile(found.id, found.data() as Record<string, unknown>));
+                return;
+              }
             }
             if (authUid) {
               const uidSnap = await getDoc(doc(db, 'users', authUid));
@@ -399,19 +415,37 @@ export const RoomeeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return unsub;
   }, [authReady, userEmailLower, userEmailRaw, authUid, firebaseUser?.displayName]);
 
-  // Listings real-time listener (re-subscribes when auth state changes)
+  const mergeUniqueListings = useCallback((primary: Listing[], extra: Listing[]): Listing[] => {
+    const map = new Map<string, Listing>();
+    primary.forEach((item) => map.set(item.id, item));
+    extra.forEach((item) => {
+      if (!map.has(item.id)) map.set(item.id, item);
+    });
+    return Array.from(map.values());
+  }, []);
+
+  // Listings real-time listener for first page chunk (re-subscribes when auth state changes)
   useEffect(() => {
     if (!authReady) return;
     setListingsLoading(true);
     setListingsError(null);
-    const listingsQuery = query(collection(db, 'listings'), limit(500));
+    const listingsQuery = query(
+      collection(db, 'listings'),
+      orderBy(documentId()),
+      limit(LISTINGS_PAGE_SIZE)
+    );
     const unsub = onSnapshot(
       listingsQuery,
       (snap) => {
         const items = snap.docs.map((d) =>
           normalizeListing(d.id, d.data() as Record<string, unknown>)
         );
-        setListings(items);
+        if (extraListingsRef.current.length === 0) {
+          lastListingDocRef.current =
+            snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null;
+          setHasMoreListingsFromServer(snap.docs.length === LISTINGS_PAGE_SIZE);
+        }
+        setListings(mergeUniqueListings(items, extraListingsRef.current));
         setListingsLoading(false);
         setListingsError(null);
       },
@@ -433,11 +467,47 @@ export const RoomeeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
     );
     return unsub;
-  }, [authReady, authUid]);
+  }, [authReady, authUid, firebaseUser?.emailVerified, mergeUniqueListings]);
+
+  const loadMoreListings = useCallback(async () => {
+    if (loadingMoreListings || !hasMoreListingsFromServer || !lastListingDocRef.current) {
+      return;
+    }
+    setLoadingMoreListings(true);
+    try {
+      const nextSnap = await getDocs(
+        query(
+          collection(db, 'listings'),
+          orderBy(documentId()),
+          startAfter(lastListingDocRef.current),
+          limit(LISTINGS_PAGE_SIZE)
+        )
+      );
+      const nextItems = nextSnap.docs.map((d) =>
+        normalizeListing(d.id, d.data() as Record<string, unknown>)
+      );
+      if (nextSnap.docs.length > 0) {
+        lastListingDocRef.current = nextSnap.docs[nextSnap.docs.length - 1];
+        extraListingsRef.current = mergeUniqueListings(extraListingsRef.current, nextItems);
+        setListings((prev) => mergeUniqueListings(prev, nextItems));
+      }
+      setHasMoreListingsFromServer(nextSnap.docs.length === LISTINGS_PAGE_SIZE);
+    } catch (err) {
+      console.warn('Load more listings failed:', formatFirestoreError(err, OperationType.LIST, 'listings'));
+    } finally {
+      setLoadingMoreListings(false);
+    }
+  }, [loadingMoreListings, hasMoreListingsFromServer, mergeUniqueListings]);
 
   const refreshListings = useCallback(async () => {
     try {
-      const snap = await getDocs(query(collection(db, 'listings'), limit(500)));
+      const snap = await getDocs(
+        query(collection(db, 'listings'), orderBy(documentId()), limit(LISTINGS_PAGE_SIZE))
+      );
+      extraListingsRef.current = [];
+      lastListingDocRef.current =
+        snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null;
+      setHasMoreListingsFromServer(snap.docs.length === LISTINGS_PAGE_SIZE);
       setListings(
         snap.docs.map((d) => normalizeListing(d.id, d.data() as Record<string, unknown>))
       );
@@ -446,6 +516,12 @@ export const RoomeeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       console.warn('Manual refresh failed:', formatFirestoreError(err, OperationType.LIST, 'listings'));
     }
   }, []);
+
+  const listingsById = useMemo(() => {
+    const map = new Map<string, Listing>();
+    listings.forEach((item) => map.set(item.id, item));
+    return map;
+  }, [listings]);
 
   // Announcements listener (re-subscribes when auth state changes)
   useEffect(() => {
@@ -480,7 +556,8 @@ export const RoomeeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Visit requests listener scoped to requesterEmail/requesterUid and ownerEmail (plus all for Admin)
   useEffect(() => {
     if (!authReady || !userEmailLower) return;
-    const emailCandidates = Array.from(new Set([userEmailLower, userEmailRaw].filter(Boolean)));
+    const emailCandidates = sanitizeEmailCandidates([userEmailLower, userEmailRaw]);
+    if (emailCandidates.length === 0) return;
     let finderDocs: Record<string, VisitRequest> = {};
     let uidDocs: Record<string, VisitRequest> = {};
     let ownerDocs: Record<string, VisitRequest> = {};
@@ -562,7 +639,8 @@ export const RoomeeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Messages listener scoped to finderEmail and ownerEmail
   useEffect(() => {
     if (!authReady || !userEmailLower) return;
-    const emailCandidates = Array.from(new Set([userEmailLower, userEmailRaw].filter(Boolean)));
+    const emailCandidates = sanitizeEmailCandidates([userEmailLower, userEmailRaw]);
+    if (emailCandidates.length === 0) return;
     let finderMsgs: Record<string, ChatMessage> = {};
     let ownerMsgs: Record<string, ChatMessage> = {};
 
@@ -622,7 +700,7 @@ export const RoomeeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return;
     }
     const unsub = onSnapshot(
-      query(collection(db, 'users'), limit(300)),
+      query(collection(db, 'users'), limit(100)),
       (snap) => {
         setAdminUsers(
           snap.docs.map((d) => {
@@ -735,10 +813,17 @@ export const RoomeeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (!userEmailLower) return;
       const targetDocId = userProfile?.docId || userEmailLower;
       const userRef = doc(db, 'users', targetDocId);
-      const { docId: _omit, ...cleanPatch } = patch;
+      const { docId: _omit, ...rawPatch } = patch;
+      const cleanPatch: Record<string, unknown> = { ...rawPatch };
+      if (typeof rawPatch.name === 'string') cleanPatch.name = sanitizeText(rawPatch.name, 80);
+      if (typeof rawPatch.phone === 'string') cleanPatch.phone = sanitizeText(rawPatch.phone, 20);
+      if (typeof rawPatch.bio === 'string') cleanPatch.bio = sanitizeText(rawPatch.bio, 300);
+      if (typeof rawPatch.universityOrWorkplace === 'string') {
+        cleanPatch.universityOrWorkplace = sanitizeText(rawPatch.universityOrWorkplace, 120);
+      }
       await setDoc(userRef, cleanPatch, { merge: true });
-      if (patch.name && auth.currentUser) {
-        await updateProfile(auth.currentUser, { displayName: patch.name });
+      if (typeof cleanPatch.name === 'string' && cleanPatch.name && auth.currentUser) {
+        await updateProfile(auth.currentUser, { displayName: cleanPatch.name });
       }
       showToast('Profile updated', 'success');
     },
@@ -817,7 +902,7 @@ export const RoomeeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       });
       latestByThread.forEach((m, key) => {
         if (m.timestamp <= clearedBefore) return;
-        const prop = listings.find((l) => l.id === m.propertyId);
+        const prop = listingsById.get(m.propertyId);
         const id = `msg_${key}_${m.timestamp}`;
         items.push({
           id,
@@ -859,6 +944,7 @@ export const RoomeeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     visitRequests,
     messages,
     listings,
+    listingsById,
     userEmailLower,
     readNotifIds,
     clearedBefore,
@@ -913,8 +999,12 @@ export const RoomeeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     signOutUser,
     updateUserProfile,
     listings,
+    listingsById,
     listingsLoading,
     listingsError,
+    hasMoreListingsFromServer,
+    loadingMoreListings,
+    loadMoreListings,
     refreshListings,
     visitRequests,
     messages,

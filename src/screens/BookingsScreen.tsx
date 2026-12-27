@@ -18,6 +18,8 @@ import type { BookingStatus, Listing, VisitRequest } from '../types/roomee';
 import { formatINR, generateBookingCode } from '../utils/helpers';
 import { GlassBottomSheet } from '../components/GlassBottomSheet';
 import { t } from '../utils/i18n';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { sanitizePhoneForTel, sanitizeSearchInput } from '../utils/security';
 
 interface BookingsScreenProps {
   onRequireAuth: () => void;
@@ -42,7 +44,7 @@ export const BookingsScreen: React.FC<BookingsScreenProps> = ({
   onOpenChat,
   onOpenListing,
 }) => {
-  const { firebaseUser, userProfile, visitRequests, listings, language, showToast } =
+  const { firebaseUser, userProfile, visitRequests, listingsById, language, showToast } =
     useRoomee();
 
   const myEmail = firebaseUser?.email?.toLowerCase() ?? '';
@@ -83,8 +85,10 @@ export const BookingsScreen: React.FC<BookingsScreenProps> = ({
 
   const activeList = deskMode === 'desk' && isHostOrAdmin ? deskBookings : myBookings;
 
+  const debouncedSearchCode = useDebouncedValue(searchCode, 200);
+
   const filteredList = useMemo(() => {
-    const q = searchCode.trim().toLowerCase();
+    const q = sanitizeSearchInput(debouncedSearchCode);
     return activeList.filter((item) => {
       if (statusFilter !== 'All' && item.status !== statusFilter) return false;
       if (q) {
@@ -93,7 +97,7 @@ export const BookingsScreen: React.FC<BookingsScreenProps> = ({
       }
       return true;
     });
-  }, [activeList, statusFilter, searchCode]);
+  }, [activeList, statusFilter, debouncedSearchCode]);
 
   const handleCopyCode = async (code: string) => {
     try {
@@ -279,8 +283,9 @@ export const BookingsScreen: React.FC<BookingsScreenProps> = ({
         ) : (
           filteredList.map((req) => {
             const badge = STATUS_BADGE[req.status] || STATUS_BADGE.Pending;
-            const matchedListing = listings.find((l) => l.id === req.propertyId);
+            const matchedListing = listingsById.get(req.propertyId);
             const isHostView = deskMode === 'desk' && isHostOrAdmin;
+            const safePhone = sanitizePhoneForTel(req.requesterPhone);
 
             return (
               <div
@@ -314,6 +319,8 @@ export const BookingsScreen: React.FC<BookingsScreenProps> = ({
                       src={req.propertyImageUrl}
                       alt={req.propertyTitle}
                       referrerPolicy="no-referrer"
+                      loading="lazy"
+                      decoding="async"
                       className="w-16 h-16 rounded-[16px] object-cover shrink-0"
                     />
                   ) : (
@@ -391,9 +398,9 @@ export const BookingsScreen: React.FC<BookingsScreenProps> = ({
                       <MessageSquare className="w-3.5 h-3.5 text-[var(--accent)]" />
                       Message
                     </button>
-                    {isHostView && req.requesterPhone ? (
+                    {isHostView && safePhone ? (
                       <a
-                        href={`tel:${req.requesterPhone}`}
+                        href={`tel:${safePhone}`}
                         className="h-9 px-3.5 rounded-full glass-surface font-ui text-xs font-semibold flex items-center gap-1.5 text-[var(--verified-fg)]"
                       >
                         <PhoneCall className="w-3.5 h-3.5" />
