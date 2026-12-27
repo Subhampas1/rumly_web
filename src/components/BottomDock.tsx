@@ -189,7 +189,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 className={`relative h-[50px] rounded-[26px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all duration-200 border ${
                   active
                     ? 'liquid-active-tab'
-                    : 'glass-dock-btn text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    : 'border-transparent bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <div className="relative">
