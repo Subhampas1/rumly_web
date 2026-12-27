@@ -32,6 +32,7 @@ import {
   parseImageUrls,
 } from '../utils/helpers';
 import { buildSafeGoogleMapsUrl, clampNumber, sanitizeText } from '../utils/security';
+import { useBackButton } from '../hooks/useBackButton';
 import { GlassBottomSheet } from '../components/GlassBottomSheet';
 
 const LeafletMap = lazy(() =>
@@ -57,6 +58,8 @@ export const PropertyDetailsModal: React.FC<PropertyDetailsModalProps> = ({
   const [photoIndex, setPhotoIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
+
+  useBackButton(lightboxOpen, () => setLightboxOpen(false), 'lightbox');
 
   // Booking / Visit / Callback sheet state
   const [actionType, setActionType] = useState<BookingType | null>(null);

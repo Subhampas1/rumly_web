@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
+import { useBackButton } from '../hooks/useBackButton';
 
 interface GlassBottomSheetProps {
   open: boolean;
@@ -21,6 +22,8 @@ export const GlassBottomSheet: React.FC<GlassBottomSheetProps> = ({
   maxHeightClass = 'max-h-[88vh]',
   footer,
 }) => {
+  useBackButton(open, onClose, 'sheet');
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {

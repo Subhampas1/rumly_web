@@ -5,6 +5,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { BottomDock } from './components/BottomDock';
 import type { ActiveChatTarget } from './components/ChatSheet';
 import { ExploreScreen } from './screens/ExploreScreen';
+import { initBackNavigation, navigateHistoryTab, useBackButton } from './hooks/useBackButton';
 import type { AppNotification, Listing, MainTab } from './types/roomee';
 
 const BookingsScreen = lazy(() =>
@@ -79,18 +80,37 @@ const RoomeeShell: React.FC = () => {
   const [authOpen, setAuthOpen] = useState(false);
   const [chatTarget, setChatTarget] = useState<ActiveChatTarget | null>(null);
 
+  useBackButton(Boolean(selectedListing), () => setSelectedListing(null), 'listing');
+  useBackButton(notificationsOpen, () => setNotificationsOpen(false), 'notifications');
+  useBackButton(
+    addPropertyOpen,
+    () => {
+      setAddPropertyOpen(false);
+      setEditingListing(null);
+    },
+    'add_property'
+  );
+  useBackButton(adminOpen, () => setAdminOpen(false), 'admin');
+
   useEffect(() => {
-    const onPop = () => setActiveTab(tabFromPath(window.location.pathname));
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    const initialTab = tabFromPath(window.location.pathname);
+    return initBackNavigation(initialTab, (stateTab) => {
+      if (
+        stateTab === 'explore' ||
+        stateTab === 'bookings' ||
+        stateTab === 'inbox' ||
+        stateTab === 'profile'
+      ) {
+        setActiveTab(stateTab);
+      } else {
+        setActiveTab(tabFromPath(window.location.pathname));
+      }
+    });
   }, []);
 
   const navigateTab = (tab: MainTab) => {
     setActiveTab(tab);
-    const nextPath = pathForTab(tab);
-    if (window.location.pathname !== nextPath) {
-      window.history.pushState({}, '', nextPath);
-    }
+    navigateHistoryTab(tab, pathForTab(tab));
   };
 
   const myEmail = firebaseUser?.email?.toLowerCase() ?? '';
